@@ -73,6 +73,20 @@ def _recipe_wide_base_sphere(*, include_heldout_prompts: bool, heldout_probabili
     return "sphere_on_base", prompt, prompt_split, operations
 
 
+def _recipe_dual_spheres_base(*, include_heldout_prompts: bool, heldout_probability: float) -> tuple[str, str, str, list[dict]]:
+    base_width = _uniform(18.0, 28.0)
+    base_height = _uniform(6.0, 10.0)
+    sphere_radius = _uniform(5.0, 8.0)
+    offset = _uniform(10.0, 15.0)
+    prompt, prompt_split = sample_composite_prompt("dual_spheres_base", include_heldout=include_heldout_prompts, heldout_probability=heldout_probability)
+    operations = [
+        {"op": "add_rectangular_prism", "params": {"width": base_width * 1.9, "height": base_height, "depth": base_width * 1.3}, "transform": _translate()},
+        {"op": "add_sphere", "params": {"radius": sphere_radius}, "transform": _translate(-offset, base_height / 2.0 + sphere_radius, 0.0)},
+        {"op": "add_sphere", "params": {"radius": sphere_radius}, "transform": _translate(offset, base_height / 2.0 + sphere_radius, 0.0)},
+    ]
+    return "dual_spheres_base", prompt, prompt_split, operations
+
+
 def _recipe_offset_blocks(*, include_heldout_prompts: bool, heldout_probability: float) -> tuple[str, str, str, list[dict]]:
     lower_width = _uniform(14.0, 22.0)
     upper_width = _uniform(10.0, 18.0)
@@ -181,6 +195,46 @@ def _recipe_stepped_platform(*, include_heldout_prompts: bool, heldout_probabili
     return "stepped_platform", prompt, prompt_split, operations
 
 
+def _recipe_stepped_pyramid(*, include_heldout_prompts: bool, heldout_probability: float) -> tuple[str, str, str, list[dict]]:
+    lower = _uniform(16.0, 24.0)
+    upper = _uniform(12.0, 18.0)
+    top = _uniform(8.0, 12.0)
+    lower_h = _uniform(5.0, 8.0)
+    upper_h = _uniform(5.0, 8.0)
+    top_h = _uniform(4.0, 7.0)
+    pyramid_width = _uniform(9.0, 14.0)
+    pyramid_height = _uniform(10.0, 16.0)
+    prompt, prompt_split = sample_composite_prompt("stepped_pyramid", include_heldout=include_heldout_prompts, heldout_probability=heldout_probability)
+    operations = [
+        {"op": "add_rectangular_prism", "params": {"width": lower * 2.0, "height": lower_h, "depth": lower * 1.4}, "transform": _translate()},
+        {"op": "add_rectangular_prism", "params": {"width": upper * 1.7, "height": upper_h, "depth": upper * 1.2}, "transform": _translate(0.0, lower_h / 2.0 + upper_h / 2.0, 0.0)},
+        {"op": "add_rectangular_prism", "params": {"width": top * 1.4, "height": top_h, "depth": top * 1.0}, "transform": _translate(0.0, lower_h + upper_h / 2.0 + top_h / 2.0, 0.0)},
+        {"op": "add_pyramid", "params": {"width": pyramid_width, "depth": pyramid_width, "height": pyramid_height}, "transform": _translate(0.0, lower_h + upper_h + top_h / 2.0 + pyramid_height / 2.0, 0.0)},
+    ]
+    return "stepped_pyramid", prompt, prompt_split, operations
+
+
+def _recipe_stepped_pyramid_pair(*, include_heldout_prompts: bool, heldout_probability: float) -> tuple[str, str, str, list[dict]]:
+    lower = _uniform(16.0, 24.0)
+    upper = _uniform(12.0, 18.0)
+    top = _uniform(8.0, 12.0)
+    lower_h = _uniform(5.0, 8.0)
+    upper_h = _uniform(5.0, 8.0)
+    top_h = _uniform(4.0, 7.0)
+    pyramid_width = _uniform(8.0, 12.0)
+    pyramid_height = _uniform(9.0, 14.0)
+    offset = _uniform(8.0, 12.0)
+    prompt, prompt_split = sample_composite_prompt("stepped_pyramid_pair", include_heldout=include_heldout_prompts, heldout_probability=heldout_probability)
+    operations = [
+        {"op": "add_rectangular_prism", "params": {"width": lower * 2.1, "height": lower_h, "depth": lower * 1.4}, "transform": _translate()},
+        {"op": "add_rectangular_prism", "params": {"width": upper * 1.8, "height": upper_h, "depth": upper * 1.2}, "transform": _translate(0.0, lower_h / 2.0 + upper_h / 2.0, 0.0)},
+        {"op": "add_rectangular_prism", "params": {"width": top * 1.5, "height": top_h, "depth": top * 1.0}, "transform": _translate(0.0, lower_h + upper_h / 2.0 + top_h / 2.0, 0.0)},
+        {"op": "add_pyramid", "params": {"width": pyramid_width, "depth": pyramid_width, "height": pyramid_height}, "transform": _translate(-offset, lower_h + upper_h + top_h / 2.0 + pyramid_height / 2.0, 0.0)},
+        {"op": "add_pyramid", "params": {"width": pyramid_width, "depth": pyramid_width, "height": pyramid_height}, "transform": _translate(offset, lower_h + upper_h + top_h / 2.0 + pyramid_height / 2.0, 0.0)},
+    ]
+    return "stepped_pyramid_pair", prompt, prompt_split, operations
+
+
 def _recipe_offset_pyramid_pair(*, include_heldout_prompts: bool, heldout_probability: float) -> tuple[str, str, str, list[dict]]:
     pyramid_width = _uniform(10.0, 16.0)
     pyramid_height = _uniform(12.0, 18.0)
@@ -265,10 +319,78 @@ def _recipe_pyramid_bridge(*, include_heldout_prompts: bool, heldout_probability
     return "pyramid_bridge", prompt, prompt_split, operations
 
 
+def _recipe_tower_bridge(*, include_heldout_prompts: bool, heldout_probability: float) -> tuple[str, str, str, list[dict]]:
+    base_width = _uniform(20.0, 30.0)
+    base_height = _uniform(6.0, 10.0)
+    cylinder_radius = _uniform(4.0, 7.0)
+    cylinder_height = _uniform(16.0, 24.0)
+    sphere_radius = _uniform(4.0, 6.0)
+    beam_width = _uniform(12.0, 18.0)
+    beam_height = _uniform(3.5, 5.5)
+    offset = _uniform(10.0, 14.0)
+    prompt, prompt_split = sample_composite_prompt("tower_bridge", include_heldout=include_heldout_prompts, heldout_probability=heldout_probability)
+    operations = [
+        {"op": "add_rectangular_prism", "params": {"width": base_width * 2.0, "height": base_height, "depth": base_width * 1.2}, "transform": _translate()},
+        {"op": "add_cylinder", "params": {"radius": cylinder_radius, "height": cylinder_height}, "transform": _translate(-offset, base_height / 2.0 + cylinder_height / 2.0, 0.0)},
+        {"op": "add_cylinder", "params": {"radius": cylinder_radius, "height": cylinder_height}, "transform": _translate(offset, base_height / 2.0 + cylinder_height / 2.0, 0.0)},
+        {"op": "add_sphere", "params": {"radius": sphere_radius}, "transform": _translate(-offset, base_height / 2.0 + cylinder_height + sphere_radius, 0.0)},
+        {"op": "add_sphere", "params": {"radius": sphere_radius}, "transform": _translate(offset, base_height / 2.0 + cylinder_height + sphere_radius, 0.0)},
+        {"op": "add_cube", "params": {"width": beam_width}, "transform": _translate(0.0, base_height / 2.0 + cylinder_height + (sphere_radius * 2.0) + beam_height / 2.0, 0.0)},
+        {"op": "scale", "params": {"sx": 2.0, "sy": beam_height / beam_width, "sz": 0.7}, "transform": _translate()},
+    ]
+    return "tower_bridge", prompt, prompt_split, operations
+
+
+def _recipe_capped_arch_posts(*, include_heldout_prompts: bool, heldout_probability: float) -> tuple[str, str, str, list[dict]]:
+    post_width = _uniform(8.0, 12.0)
+    post_height = _uniform(18.0, 26.0)
+    post_depth = _uniform(8.0, 12.0)
+    cap_radius = _uniform(4.0, 6.0)
+    beam_width = _uniform(12.0, 18.0)
+    beam_height = _uniform(4.0, 6.0)
+    span = _uniform(11.0, 15.0)
+    prompt, prompt_split = sample_composite_prompt("capped_arch_posts", include_heldout=include_heldout_prompts, heldout_probability=heldout_probability)
+    operations = [
+        {"op": "add_rectangular_prism", "params": {"width": post_width, "height": post_height, "depth": post_depth}, "transform": _translate(-span, post_height / 2.0, 0.0)},
+        {"op": "add_rectangular_prism", "params": {"width": post_width, "height": post_height, "depth": post_depth}, "transform": _translate(span, post_height / 2.0, 0.0)},
+        {"op": "add_sphere", "params": {"radius": cap_radius}, "transform": _translate(-span, post_height + cap_radius, 0.0)},
+        {"op": "add_sphere", "params": {"radius": cap_radius}, "transform": _translate(span, post_height + cap_radius, 0.0)},
+        {"op": "add_cube", "params": {"width": beam_width}, "transform": _translate(0.0, post_height + (cap_radius * 2.0) + beam_height / 2.0, 0.0)},
+        {"op": "scale", "params": {"sx": 2.2, "sy": beam_height / beam_width, "sz": 0.7}, "transform": _translate()},
+    ]
+    return "capped_arch_posts", prompt, prompt_split, operations
+
+
+def _recipe_stepped_pyramid_bridge(*, include_heldout_prompts: bool, heldout_probability: float) -> tuple[str, str, str, list[dict]]:
+    lower = _uniform(16.0, 24.0)
+    upper = _uniform(12.0, 18.0)
+    top = _uniform(8.0, 12.0)
+    lower_h = _uniform(5.0, 8.0)
+    upper_h = _uniform(5.0, 8.0)
+    top_h = _uniform(4.0, 7.0)
+    pyramid_width = _uniform(9.0, 13.0)
+    pyramid_height = _uniform(11.0, 16.0)
+    beam_width = _uniform(10.0, 16.0)
+    beam_height = _uniform(3.5, 5.5)
+    offset = _uniform(8.0, 12.0)
+    prompt, prompt_split = sample_composite_prompt("stepped_pyramid_bridge", include_heldout=include_heldout_prompts, heldout_probability=heldout_probability)
+    operations = [
+        {"op": "add_rectangular_prism", "params": {"width": lower * 2.1, "height": lower_h, "depth": lower * 1.4}, "transform": _translate()},
+        {"op": "add_rectangular_prism", "params": {"width": upper * 1.8, "height": upper_h, "depth": upper * 1.2}, "transform": _translate(0.0, lower_h / 2.0 + upper_h / 2.0, 0.0)},
+        {"op": "add_rectangular_prism", "params": {"width": top * 1.5, "height": top_h, "depth": top * 1.0}, "transform": _translate(0.0, lower_h + upper_h / 2.0 + top_h / 2.0, 0.0)},
+        {"op": "add_pyramid", "params": {"width": pyramid_width, "depth": pyramid_width, "height": pyramid_height}, "transform": _translate(-offset, lower_h + upper_h + top_h / 2.0 + pyramid_height / 2.0, 0.0)},
+        {"op": "add_pyramid", "params": {"width": pyramid_width, "depth": pyramid_width, "height": pyramid_height}, "transform": _translate(offset, lower_h + upper_h + top_h / 2.0 + pyramid_height / 2.0, 0.0)},
+        {"op": "add_cube", "params": {"width": beam_width}, "transform": _translate(0.0, lower_h + upper_h + top_h + pyramid_height + beam_height / 2.0, 0.0)},
+        {"op": "scale", "params": {"sx": 2.0, "sy": beam_height / beam_width, "sz": 0.7}, "transform": _translate()},
+    ]
+    return "stepped_pyramid_bridge", prompt, prompt_split, operations
+
+
 RECIPE_BUILDERS = [
     _recipe_stacked_tower,
     _recipe_offset_dual_cylinders,
     _recipe_wide_base_sphere,
+    _recipe_dual_spheres_base,
     _recipe_offset_blocks,
     _recipe_sphere_pair_bridge,
     _recipe_arch_posts,
@@ -276,11 +398,16 @@ RECIPE_BUILDERS = [
     _recipe_pyramid_on_platform,
     _recipe_side_spheres_bar,
     _recipe_stepped_platform,
+    _recipe_stepped_pyramid,
+    _recipe_stepped_pyramid_pair,
     _recipe_offset_pyramid_pair,
     _recipe_cylinder_bridge,
     _recipe_pyramid_tower,
     _recipe_stepped_tower,
     _recipe_pyramid_bridge,
+    _recipe_tower_bridge,
+    _recipe_capped_arch_posts,
+    _recipe_stepped_pyramid_bridge,
 ]
 
 

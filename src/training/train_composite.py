@@ -21,6 +21,7 @@ from src.utils.random_utils import set_global_seed
 def _create_dataloader(split: dict, batch_size: int, shuffle: bool) -> DataLoader:
     dataset = TensorDataset(
         torch.tensor(split["token_ids"], dtype=torch.long),
+        torch.tensor(split["lexical_features"], dtype=torch.float32),
         torch.tensor(split["op_sequences"], dtype=torch.long),
         torch.tensor(split["param_vectors"], dtype=torch.float32),
         torch.tensor(split["param_masks"], dtype=torch.float32),
@@ -40,13 +41,14 @@ def _run_epoch(model, dataloader, optimizer, sequence_criterion, param_loss_weig
     total_param_abs_error = 0.0
     total_param_entries = 0.0
 
-    for token_ids, op_targets, param_targets, param_masks in dataloader:
+    for token_ids, lexical_features, op_targets, param_targets, param_masks in dataloader:
         token_ids = token_ids.to(device)
+        lexical_features = lexical_features.to(device)
         op_targets = op_targets.to(device)
         param_targets = param_targets.to(device)
         param_masks = param_masks.to(device)
         with torch.set_grad_enabled(train):
-            sequence_logits, param_predictions = model(token_ids)
+            sequence_logits, param_predictions = model(token_ids, lexical_features=lexical_features)
             sequence_loss = sequence_criterion(sequence_logits.view(-1, sequence_logits.shape[-1]), op_targets.view(-1))
             param_predictions_flat = param_predictions.view(param_predictions.shape[0], -1)
             param_loss_unreduced = F.smooth_l1_loss(param_predictions_flat, param_targets, reduction="none")
@@ -95,12 +97,14 @@ def train_composite_model(config_path: str | Path) -> dict:
         param_dim=len(artifact["composite_param_feature_order"]),
         embedding_dim=int(config.get("embedding_dim", 64)),
         hidden_size=int(config.get("hidden_size", 128)),
+        lexical_feature_dim=int(artifact.get("lexical_feature_dim", 0)),
     ).to(device)
     optimizer = optim.Adam(model.parameters(), lr=float(config.get("learning_rate", 1e-3)))
     sequence_criterion = nn.CrossEntropyLoss()
     param_loss_weight = float(config.get("param_loss_weight", 1.0))
 
     best_exact = -1.0
+    best_val_loss = float("inf")
     history: list[dict] = []
     checkpoint_path = Path(config.get("checkpoint_path", "outputs/models/composite_model.pt"))
     ensure_directory(checkpoint_path.parent)
@@ -119,8 +123,16 @@ def train_composite_model(config_path: str | Path) -> dict:
             val_metrics["exact_sequence_accuracy"],
             val_metrics["param_mae"],
         )
-        if val_metrics["exact_sequence_accuracy"] > best_exact:
+        should_save = (
+            val_metrics["exact_sequence_accuracy"] > best_exact
+            or (
+                val_metrics["exact_sequence_accuracy"] == best_exact
+                and val_metrics["loss"] <= best_val_loss
+            )
+        )
+        if should_save:
             best_exact = val_metrics["exact_sequence_accuracy"]
+            best_val_loss = val_metrics["loss"]
             torch.save(
                 {
                     "model_state": model.state_dict(),
@@ -131,6 +143,7 @@ def train_composite_model(config_path: str | Path) -> dict:
                         "param_dim": len(artifact["composite_param_feature_order"]),
                         "embedding_dim": int(config.get("embedding_dim", 64)),
                         "hidden_size": int(config.get("hidden_size", 128)),
+                        "lexical_feature_dim": int(artifact.get("lexical_feature_dim", 0)),
                     },
                     "artifact_metadata": {
                         "text_vocab": artifact["text_vocab"],

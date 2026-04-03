@@ -96,6 +96,27 @@ def _check_sphere_on_base(summaries: list[dict]) -> tuple[bool, list[str]]:
     return all(checks), reasons
 
 
+def _check_dual_spheres_base(summaries: list[dict]) -> tuple[bool, list[str]]:
+    spheres = [summary for summary in summaries if summary["op"] == "add_sphere"]
+    base = next((summary for summary in summaries if summary["op"] == "add_rectangular_prism"), None)
+    if len(spheres) != 2 or base is None:
+        return False, ["expected base plus two spheres"]
+    checks = [
+        spheres[0]["centroid"][1] > base["centroid"][1],
+        spheres[1]["centroid"][1] > base["centroid"][1],
+        spheres[0]["centroid"][0] * spheres[1]["centroid"][0] < 0,
+        abs(spheres[0]["centroid"][1] - spheres[1]["centroid"][1]) <= 2.0,
+    ]
+    reasons = []
+    if not checks[0] or not checks[1]:
+        reasons.append("spheres are not above the base")
+    if not checks[2]:
+        reasons.append("spheres are not placed on opposite sides")
+    if not checks[3]:
+        reasons.append("spheres are not aligned at matching heights")
+    return all(checks), reasons
+
+
 def _check_offset_blocks(summaries: list[dict]) -> tuple[bool, list[str]]:
     if len(summaries) != 2:
         return False, ["expected two blocks"]
@@ -224,6 +245,65 @@ def _check_stepped_platform(summaries: list[dict]) -> tuple[bool, list[str]]:
     return all(checks), reasons
 
 
+def _check_stepped_pyramid(summaries: list[dict]) -> tuple[bool, list[str]]:
+    if len(summaries) != 4:
+        return False, ["expected three platforms and one pyramid"]
+    base1, base2, base3, pyramid = summaries
+    checks = [
+        base1["op"] == "add_rectangular_prism",
+        base2["op"] == "add_rectangular_prism",
+        base3["op"] == "add_rectangular_prism",
+        pyramid["op"] == "add_pyramid",
+        base2["centroid"][1] > base1["centroid"][1],
+        base3["centroid"][1] > base2["centroid"][1],
+        pyramid["centroid"][1] > base3["centroid"][1],
+    ]
+    reasons = []
+    if not checks[0] or not checks[1] or not checks[2]:
+        reasons.append("expected three stacked rectangular platforms")
+    if not checks[3]:
+        reasons.append("top component is not a pyramid")
+    if not checks[4]:
+        reasons.append("second platform is not above first")
+    if not checks[5]:
+        reasons.append("third platform is not above second")
+    if not checks[6]:
+        reasons.append("pyramid is not above stepped base")
+    return all(checks), reasons
+
+
+def _check_stepped_pyramid_pair(summaries: list[dict]) -> tuple[bool, list[str]]:
+    if len(summaries) != 5:
+        return False, ["expected three platforms and two pyramids"]
+    base1, base2, base3, pyramid1, pyramid2 = summaries
+    checks = [
+        base1["op"] == "add_rectangular_prism",
+        base2["op"] == "add_rectangular_prism",
+        base3["op"] == "add_rectangular_prism",
+        pyramid1["op"] == "add_pyramid",
+        pyramid2["op"] == "add_pyramid",
+        base2["centroid"][1] > base1["centroid"][1],
+        base3["centroid"][1] > base2["centroid"][1],
+        pyramid1["centroid"][1] > base3["centroid"][1],
+        pyramid2["centroid"][1] > base3["centroid"][1],
+        pyramid1["centroid"][0] * pyramid2["centroid"][0] < 0,
+    ]
+    reasons = []
+    if not checks[0] or not checks[1] or not checks[2]:
+        reasons.append("expected three stacked rectangular platforms")
+    if not checks[3] or not checks[4]:
+        reasons.append("top components are not two pyramids")
+    if not checks[5]:
+        reasons.append("second platform is not above first")
+    if not checks[6]:
+        reasons.append("third platform is not above second")
+    if not checks[7] or not checks[8]:
+        reasons.append("pyramids are not above stepped base")
+    if not checks[9]:
+        reasons.append("pyramids are not placed on opposite sides")
+    return all(checks), reasons
+
+
 def _check_pyramid_pair(summaries: list[dict]) -> tuple[bool, list[str]]:
     pyramids = [summary for summary in summaries if summary["op"] == "add_pyramid"]
     base = next((summary for summary in summaries if summary["op"] == "add_rectangular_prism"), None)
@@ -344,10 +424,100 @@ def _check_pyramid_bridge(summaries: list[dict]) -> tuple[bool, list[str]]:
     return all(checks), reasons
 
 
+def _check_tower_bridge(summaries: list[dict]) -> tuple[bool, list[str]]:
+    cylinders = [summary for summary in summaries if summary["op"] == "add_cylinder"]
+    spheres = [summary for summary in summaries if summary["op"] == "add_sphere"]
+    beams = [summary for summary in summaries if summary["op"] == "add_cube"]
+    base = next((summary for summary in summaries if summary["op"] == "add_rectangular_prism"), None)
+    if len(cylinders) != 2 or len(spheres) != 2 or len(beams) != 1 or base is None:
+        return False, ["expected base, two cylinders, two spheres, and one top beam"]
+    beam = beams[0]
+    checks = [
+        cylinders[0]["centroid"][1] > base["centroid"][1],
+        cylinders[1]["centroid"][1] > base["centroid"][1],
+        cylinders[0]["centroid"][0] * cylinders[1]["centroid"][0] < 0,
+        spheres[0]["centroid"][1] > cylinders[0]["centroid"][1],
+        spheres[1]["centroid"][1] > cylinders[1]["centroid"][1],
+        beam["centroid"][1] > max(sphere["centroid"][1] for sphere in spheres),
+    ]
+    reasons = []
+    if not checks[0] or not checks[1]:
+        reasons.append("cylinders are not above the base")
+    if not checks[2]:
+        reasons.append("cylinders are not placed on opposite sides")
+    if not checks[3] or not checks[4]:
+        reasons.append("spheres are not above the cylinders")
+    if not checks[5]:
+        reasons.append("beam is not above the sphere-capped towers")
+    return all(checks), reasons
+
+
+def _check_capped_arch_posts(summaries: list[dict]) -> tuple[bool, list[str]]:
+    posts = [summary for summary in summaries if summary["op"] == "add_rectangular_prism"]
+    spheres = [summary for summary in summaries if summary["op"] == "add_sphere"]
+    beams = [summary for summary in summaries if summary["op"] == "add_cube"]
+    if len(posts) != 2 or len(spheres) != 2 or len(beams) != 1:
+        return False, ["expected two rectangular posts, two caps, and one top beam"]
+    beam = beams[0]
+    checks = [
+        posts[0]["centroid"][0] * posts[1]["centroid"][0] < 0,
+        spheres[0]["centroid"][1] > posts[0]["centroid"][1],
+        spheres[1]["centroid"][1] > posts[1]["centroid"][1],
+        beam["centroid"][1] > max(sphere["centroid"][1] for sphere in spheres),
+    ]
+    reasons = []
+    if not checks[0]:
+        reasons.append("posts are not on opposite sides")
+    if not checks[1] or not checks[2]:
+        reasons.append("caps are not above the posts")
+    if not checks[3]:
+        reasons.append("beam is not above the capped posts")
+    return all(checks), reasons
+
+
+def _check_stepped_pyramid_bridge(summaries: list[dict]) -> tuple[bool, list[str]]:
+    if len(summaries) != 6:
+        return False, ["expected three platforms, two pyramids, and one bridge beam"]
+    base1, base2, base3, pyramid1, pyramid2, beam = summaries
+    checks = [
+        base1["op"] == "add_rectangular_prism",
+        base2["op"] == "add_rectangular_prism",
+        base3["op"] == "add_rectangular_prism",
+        pyramid1["op"] == "add_pyramid",
+        pyramid2["op"] == "add_pyramid",
+        beam["op"] == "add_cube",
+        base2["centroid"][1] > base1["centroid"][1],
+        base3["centroid"][1] > base2["centroid"][1],
+        pyramid1["centroid"][1] > base3["centroid"][1],
+        pyramid2["centroid"][1] > base3["centroid"][1],
+        pyramid1["centroid"][0] * pyramid2["centroid"][0] < 0,
+        beam["centroid"][1] > max(pyramid1["centroid"][1], pyramid2["centroid"][1]),
+    ]
+    reasons = []
+    if not checks[0] or not checks[1] or not checks[2]:
+        reasons.append("expected three stacked rectangular platforms")
+    if not checks[3] or not checks[4]:
+        reasons.append("top components are not two pyramids")
+    if not checks[5]:
+        reasons.append("top bridge is not a cube beam")
+    if not checks[6]:
+        reasons.append("second platform is not above first")
+    if not checks[7]:
+        reasons.append("third platform is not above second")
+    if not checks[8] or not checks[9]:
+        reasons.append("pyramids are not above stepped base")
+    if not checks[10]:
+        reasons.append("pyramids are not placed on opposite sides")
+    if not checks[11]:
+        reasons.append("beam is not above the pyramids")
+    return all(checks), reasons
+
+
 STRUCTURE_CHECKS = {
     "stacked_tower": _check_stacked_tower,
     "dual_cylinders": _check_dual_cylinders,
     "sphere_on_base": _check_sphere_on_base,
+    "dual_spheres_base": _check_dual_spheres_base,
     "offset_blocks": _check_offset_blocks,
     "sphere_bridge": _check_sphere_bridge,
     "arch_posts": _check_arch_posts,
@@ -355,11 +525,16 @@ STRUCTURE_CHECKS = {
     "pyramid_platform": _check_pyramid_platform,
     "side_spheres_bar": _check_side_spheres_bar,
     "stepped_platform": _check_stepped_platform,
+    "stepped_pyramid": _check_stepped_pyramid,
+    "stepped_pyramid_pair": _check_stepped_pyramid_pair,
     "pyramid_pair": _check_pyramid_pair,
     "cylinder_bridge": _check_cylinder_bridge,
     "pyramid_tower": _check_pyramid_tower,
     "stepped_tower": _check_stepped_tower,
     "pyramid_bridge": _check_pyramid_bridge,
+    "tower_bridge": _check_tower_bridge,
+    "capped_arch_posts": _check_capped_arch_posts,
+    "stepped_pyramid_bridge": _check_stepped_pyramid_bridge,
 }
 
 

@@ -63,6 +63,22 @@ COMPOSITE_PROMPT_LIBRARY = {
             "flat pedestal carrying one centered ball",
         ],
     },
+    "dual_spheres_base": {
+        "train": [
+            "double sphere pedestal",
+            "two spheres on a base",
+            "twin balls on platform",
+            "base with two spheres",
+            "paired spheres on one stand",
+        ],
+        "heldout": [
+            "rectangular base supporting two spheres",
+            "platform carrying a pair of balls",
+            "wide base with twin round spheres",
+            "single pedestal with one sphere on each side",
+            "broad block stand topped by two matching balls",
+        ],
+    },
     "offset_blocks": {
         "train": [
             "offset stacked blocks",
@@ -196,6 +212,38 @@ COMPOSITE_PROMPT_LIBRARY = {
             "layered pedestal made from three stacked platforms",
         ],
     },
+    "stepped_pyramid": {
+        "train": [
+            "stepped pyramid pedestal",
+            "tiered base with pyramid top",
+            "three-step base with pyramid",
+            "pyramid on stepped platform",
+            "layered pedestal with one pyramid",
+        ],
+        "heldout": [
+            "three platform levels supporting a centered pyramid",
+            "tiered pedestal topped by a pyramid",
+            "stepped base carrying one pyramid in the middle",
+            "layered block base with a pyramid at the top",
+            "three-step platform rising to a single pyramid",
+        ],
+    },
+    "stepped_pyramid_pair": {
+        "train": [
+            "stepped twin pyramids",
+            "tiered base with two pyramids",
+            "double pyramid on stepped platform",
+            "stepped pedestal with twin pyramids",
+            "layered base carrying two pyramids",
+        ],
+        "heldout": [
+            "three platform levels supporting two pyramids",
+            "tiered pedestal topped by a pair of pyramids",
+            "stepped base carrying twin pyramids",
+            "layered block base with two pyramids at the top",
+            "three-step platform rising to matching pyramids",
+        ],
+    },
     "pyramid_pair": {
         "train": [
             "paired pyramids",
@@ -277,6 +325,54 @@ COMPOSITE_PROMPT_LIBRARY = {
             "two pyramid supports joined by a beam",
             "broad base with a pyramid on each side and a top bar",
             "twin pyramids holding up a straight bridge block",
+        ],
+    },
+    "tower_bridge": {
+        "train": [
+            "double tower bridge",
+            "two capped pillars with beam",
+            "twin tower posts joined by a beam",
+            "bridge across two sphere-topped pillars",
+            "paired towers with round caps and beam",
+        ],
+        "heldout": [
+            "two sphere-capped pillars connected by a top beam",
+            "twin tower posts with round caps and a bridge block",
+            "double pillar towers joined across the top",
+            "two vertical towers with spheres and a beam between them",
+            "paired round-capped posts carrying an overhead beam",
+        ],
+    },
+    "capped_arch_posts": {
+        "train": [
+            "capped arch frame",
+            "two square towers with round caps and beam",
+            "block arch with capped posts",
+            "two block posts with top caps and beam",
+            "arched block frame with round caps",
+        ],
+        "heldout": [
+            "two square supports with round tops and a beam",
+            "double block pillars capped with spheres and joined by a beam",
+            "rectangular arch frame with rounded caps",
+            "two upright block posts with round caps and top bar",
+            "capped block arch with two round tops",
+        ],
+    },
+    "stepped_pyramid_bridge": {
+        "train": [
+            "stepped pyramid bridge",
+            "tiered base with twin pyramids and beam",
+            "three-step pyramid bridge",
+            "beam over twin pyramids on stepped base",
+            "layered pyramid bridge stand",
+        ],
+        "heldout": [
+            "three platform levels supporting two pyramids and a beam",
+            "tiered pedestal with paired pyramids carrying a top block",
+            "stepped base with twin pyramids under a bridge beam",
+            "layered block base with two pyramids and an overhead bar",
+            "three-step platform rising to matching pyramids and a beam",
         ],
     },
 }

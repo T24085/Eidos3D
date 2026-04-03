@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 import torch
 
-from src.data_generation.composite_prompt_library import classify_composite_prompt
+from src.data_generation.composite_prompt_library import COMPOSITE_PROMPT_LIBRARY, classify_composite_prompt
 from src.preprocessing.composite_param_codec import (
     COMPOSITE_PARAM_FEATURE_ORDER,
     build_composite_param_stats,
@@ -37,6 +37,21 @@ def _parse_operations(value: str | list[dict]) -> list[dict]:
         return ast.literal_eval(value)
 
 
+def _alternate_train_prompts(recipe_name: str, prompt: str, *, limit: int) -> list[str]:
+    if limit <= 0:
+        return []
+    candidates = [
+        candidate
+        for candidate in COMPOSITE_PROMPT_LIBRARY.get(recipe_name, {}).get("train", [])
+        if candidate != prompt
+    ]
+    if not candidates:
+        return []
+    start = sum(ord(char) for char in prompt) % len(candidates)
+    ordered = candidates[start:] + candidates[:start]
+    return ordered[:limit]
+
+
 def build_composite_dataset(
     metadata_csv_path: str | Path,
     output_path: str | Path,
@@ -45,6 +60,7 @@ def build_composite_dataset(
     seed: int = 42,
     max_prompt_length: int = 10,
     max_ops: int = 5,
+    train_prompt_augmentation_limit: int = 2,
 ) -> dict:
     logger = configure_logging("outputs/logs/build_composite_dataset.log")
     set_global_seed(seed)
@@ -59,10 +75,27 @@ def build_composite_dataset(
         prompt_splits = [classify_composite_prompt(recipe_name, prompt) for recipe_name, prompt in zip(recipe_names, prompts, strict=True)]
 
     trainable_prompts = [prompt for prompt, prompt_split in zip(prompts, prompt_splits, strict=True) if prompt_split != "heldout"]
+    augmented_train_prompts: list[str] = []
+    for prompt, recipe_name, prompt_split in zip(prompts, recipe_names, prompt_splits, strict=True):
+        if prompt_split == "heldout":
+            continue
+        augmented_train_prompts.extend(
+            _alternate_train_prompts(
+                recipe_name,
+                prompt,
+                limit=train_prompt_augmentation_limit,
+            )
+        )
     text_encoder = VocabularyEncoder().fit(trainable_prompts)
+    if augmented_train_prompts:
+        text_encoder.fit(augmented_train_prompts)
     token_ids = np.asarray(
         [text_encoder.encode(prompt, max_length=max_prompt_length) for prompt in prompts],
         dtype=np.int64,
+    )
+    lexical_features = np.asarray(
+        [text_encoder.encode_lexical_features(prompt) for prompt in prompts],
+        dtype=np.float32,
     )
 
     op_vocab = {PAD_OP: 0}
@@ -97,17 +130,43 @@ def build_composite_dataset(
     trainable_indices = [index for index, prompt_split in enumerate(prompt_splits) if prompt_split != "heldout"]
     heldout_indices = [index for index, prompt_split in enumerate(prompt_splits) if prompt_split == "heldout"]
     train_indices, val_indices = split_indices(trainable_indices, train_fraction=train_split, seed=seed)
+
+    augmented_train_token_ids: list[list[int]] = token_ids[train_indices].tolist()
+    augmented_train_lexical_features: list[list[float]] = lexical_features[train_indices].tolist()
+    augmented_train_op_sequences: list[list[int]] = np.asarray(op_sequences, dtype=np.int64)[train_indices].tolist()
+    augmented_train_param_vectors: list[list[float]] = np.asarray(normalized_param_vectors, dtype=np.float32)[train_indices].tolist()
+    augmented_train_param_masks: list[list[float]] = np.asarray(param_masks, dtype=np.float32)[train_indices].tolist()
+    augmented_train_recipe_indices: list[int] = recipe_indices[train_indices].tolist()
+    augmented_train_prompts_output: list[str] = [prompts[i] for i in train_indices]
+
+    for index in train_indices:
+        for alternate_prompt in _alternate_train_prompts(
+            recipe_names[index],
+            prompts[index],
+            limit=train_prompt_augmentation_limit,
+        ):
+            augmented_train_token_ids.append(text_encoder.encode(alternate_prompt, max_length=max_prompt_length))
+            augmented_train_lexical_features.append(text_encoder.encode_lexical_features(alternate_prompt))
+            augmented_train_op_sequences.append(op_sequences[index])
+            augmented_train_param_vectors.append(normalized_param_vectors[index])
+            augmented_train_param_masks.append(param_masks[index])
+            augmented_train_recipe_indices.append(int(recipe_indices[index]))
+            augmented_train_prompts_output.append(alternate_prompt)
+
     artifact = {
         "train": {
-            "token_ids": token_ids[train_indices].tolist(),
-            "op_sequences": np.asarray(op_sequences, dtype=np.int64)[train_indices].tolist(),
-            "param_vectors": np.asarray(normalized_param_vectors, dtype=np.float32)[train_indices].tolist(),
-            "param_masks": np.asarray(param_masks, dtype=np.float32)[train_indices].tolist(),
-            "recipe_indices": recipe_indices[train_indices].tolist(),
-            "prompts": [prompts[i] for i in train_indices],
+            "token_ids": augmented_train_token_ids,
+            "lexical_features": augmented_train_lexical_features,
+            "op_sequences": augmented_train_op_sequences,
+            "param_vectors": augmented_train_param_vectors,
+            "param_masks": augmented_train_param_masks,
+            "recipe_indices": augmented_train_recipe_indices,
+            "prompts": augmented_train_prompts_output,
+            "base_sample_count": len(train_indices),
         },
         "val": {
             "token_ids": token_ids[val_indices].tolist(),
+            "lexical_features": lexical_features[val_indices].tolist(),
             "op_sequences": np.asarray(op_sequences, dtype=np.int64)[val_indices].tolist(),
             "param_vectors": np.asarray(normalized_param_vectors, dtype=np.float32)[val_indices].tolist(),
             "param_masks": np.asarray(param_masks, dtype=np.float32)[val_indices].tolist(),
@@ -116,6 +175,7 @@ def build_composite_dataset(
         },
         "heldout": {
             "token_ids": token_ids[heldout_indices].tolist(),
+            "lexical_features": lexical_features[heldout_indices].tolist(),
             "op_sequences": np.asarray(op_sequences, dtype=np.int64)[heldout_indices].tolist(),
             "param_vectors": np.asarray(normalized_param_vectors, dtype=np.float32)[heldout_indices].tolist(),
             "param_masks": np.asarray(param_masks, dtype=np.float32)[heldout_indices].tolist(),
@@ -123,12 +183,14 @@ def build_composite_dataset(
             "prompts": [prompts[i] for i in heldout_indices],
         },
         "text_vocab": text_encoder.to_dict(),
+        "lexical_feature_dim": len(text_encoder.encode_lexical_features("")),
         "op_vocab": op_vocab,
         "recipe_vocab": recipe_vocab,
         "composite_param_feature_order": COMPOSITE_PARAM_FEATURE_ORDER,
         "composite_param_stats": param_stats,
         "max_prompt_length": max_prompt_length,
         "max_ops": max_ops,
+        "train_prompt_augmentation_limit": train_prompt_augmentation_limit,
         "metadata_csv_path": Path(metadata_csv_path).as_posix(),
         "examples": [
             {
@@ -181,6 +243,7 @@ def main() -> None:
         train_split=float(config.get("train_split", 0.8)),
         seed=int(config.get("seed", 42)),
         max_ops=int(config.get("max_operations", 5)),
+        train_prompt_augmentation_limit=int(config.get("train_prompt_augmentation_limit", 2)),
     )
 
 

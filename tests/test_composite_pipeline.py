@@ -43,15 +43,22 @@ def test_generate_composite_examples_append_mode_continues_ids(tmp_path):
 def test_rule_recipe_candidates_disambiguate_bridge_and_bar():
     encoder = VocabularyEncoder().fit(
         [
-            "horizontal block bridge supported by two balls",
-            "single post holding a horizontal bar with round tips",
-            "rectangular arch frame",
+                "horizontal block bridge supported by two balls",
+                "single post holding a horizontal bar with round tips",
+                "rectangular arch frame",
+                "rectangular base supporting two spheres",
+                "platform carrying a pair of balls",
+                "single pedestal with one sphere on each side",
                 "pedestal holding a pair of upright posts",
                 "slanted pedestal carrying a cylinder topped by a sphere",
                 "square base with a tall center pillar and sphere",
                 "paired cylinders holding up a straight beam",
                 "square base carrying a pyramid with a sphere on top",
                 "three rising rectangular steps",
+                "three platform levels supporting a centered pyramid",
+                "tiered pedestal topped by a pyramid",
+                "three platform levels supporting two pyramids",
+                "tiered pedestal topped by a pair of pyramids",
                 "tower pedestal with a sphere cap",
                 "pedestal base supporting a pyramid and round topper",
                 "two round pillars carrying a block bridge",
@@ -65,6 +72,26 @@ def test_rule_recipe_candidates_disambiguate_bridge_and_bar():
                 "two cylinder posts connected by a top block",
                 "three-step pedestal topped by a cylinder and sphere",
                 "rectangular base with two pyramids supporting a beam",
+                "pair of pyramids carrying a top block",
+                "two square supports holding an overhead block",
+                "layered block base with a center post and sphere cap",
+                "tiered pedestal with tower and round top",
+                "stacked steps with cylinder top",
+                "tiered base with center pillar",
+                "stepped block shape",
+                "pedestal block topped by one centered pyramid",
+                "two sphere-capped pillars connected by a top beam",
+                "two vertical towers with spheres and a beam between them",
+                "two capped pillars with beam",
+                "twin tower posts joined by a beam",
+                "paired round-capped posts carrying an overhead beam",
+                "round post frame with a beam across the top",
+                "three-step platform rising to matching pyramids",
+                "two square supports with round tops and a beam",
+                "three platform levels supporting two pyramids and a beam",
+                "capped arch frame",
+                "block arch with capped posts",
+                "two square towers with round caps and beam",
             ]
         )
     bundle = CompositeInferenceBundle(
@@ -82,6 +109,11 @@ def test_rule_recipe_candidates_disambiguate_bridge_and_bar():
     assert "sphere_bridge" in _rule_recipe_candidates(bundle, "horizontal block bridge supported by two balls")
     assert "side_spheres_bar" not in _rule_recipe_candidates(bundle, "horizontal block bridge supported by two balls")
     assert "side_spheres_bar" in _rule_recipe_candidates(bundle, "single post holding a horizontal bar with round tips")
+    assert "dual_spheres_base" in _rule_recipe_candidates(bundle, "rectangular base supporting two spheres")
+    assert "sphere_on_base" not in _rule_recipe_candidates(bundle, "rectangular base supporting two spheres")
+    assert "dual_spheres_base" in _rule_recipe_candidates(bundle, "platform carrying a pair of balls")
+    assert "dual_spheres_base" in _rule_recipe_candidates(bundle, "single pedestal with one sphere on each side")
+    assert "sphere_on_base" not in _rule_recipe_candidates(bundle, "single pedestal with one sphere on each side")
     assert "arch_posts" in _rule_recipe_candidates(bundle, "rectangular arch frame")
     assert "dual_cylinders" in _rule_recipe_candidates(bundle, "pedestal holding a pair of upright posts")
     assert "ramp_tower" in _rule_recipe_candidates(bundle, "slanted pedestal carrying a cylinder topped by a sphere")
@@ -89,6 +121,12 @@ def test_rule_recipe_candidates_disambiguate_bridge_and_bar():
     assert "cylinder_bridge" in _rule_recipe_candidates(bundle, "paired cylinders holding up a straight beam")
     assert "pyramid_tower" in _rule_recipe_candidates(bundle, "square base carrying a pyramid with a sphere on top")
     assert "stepped_platform" in _rule_recipe_candidates(bundle, "three rising rectangular steps")
+    assert "stepped_pyramid" in _rule_recipe_candidates(bundle, "three platform levels supporting a centered pyramid")
+    assert "pyramid_platform" not in _rule_recipe_candidates(bundle, "three platform levels supporting a centered pyramid")
+    assert "stepped_pyramid" in _rule_recipe_candidates(bundle, "tiered pedestal topped by a pyramid")
+    assert "stepped_pyramid_pair" in _rule_recipe_candidates(bundle, "three platform levels supporting two pyramids")
+    assert "stepped_pyramid" not in _rule_recipe_candidates(bundle, "three platform levels supporting two pyramids")
+    assert "stepped_pyramid_pair" in _rule_recipe_candidates(bundle, "tiered pedestal topped by a pair of pyramids")
     assert "stacked_tower" in _rule_recipe_candidates(bundle, "tower pedestal with a sphere cap")
     assert "pyramid_tower" in _rule_recipe_candidates(bundle, "pedestal base supporting a pyramid and round topper")
     assert "cylinder_bridge" in _rule_recipe_candidates(bundle, "two round pillars carrying a block bridge")
@@ -103,6 +141,37 @@ def test_rule_recipe_candidates_disambiguate_bridge_and_bar():
     assert "arch_posts" not in _rule_recipe_candidates(bundle, "two cylinder posts connected by a top block")
     assert "stepped_tower" in _rule_recipe_candidates(bundle, "three-step pedestal topped by a cylinder and sphere")
     assert "pyramid_bridge" in _rule_recipe_candidates(bundle, "rectangular base with two pyramids supporting a beam")
+    assert "pyramid_bridge" in _rule_recipe_candidates(bundle, "pair of pyramids carrying a top block")
+    assert "pyramid_pair" not in _rule_recipe_candidates(bundle, "pair of pyramids carrying a top block")
+    assert "arch_posts" in _rule_recipe_candidates(bundle, "two square supports holding an overhead block")
+    assert "pyramid_bridge" not in _rule_recipe_candidates(bundle, "two square supports holding an overhead block")
+    assert "stepped_tower" in _rule_recipe_candidates(bundle, "layered block base with a center post and sphere cap")
+    assert "stacked_tower" not in _rule_recipe_candidates(bundle, "layered block base with a center post and sphere cap")
+    assert "stepped_tower" in _rule_recipe_candidates(bundle, "tiered pedestal with tower and round top")
+    assert "stepped_platform" not in _rule_recipe_candidates(bundle, "tiered pedestal with tower and round top")
+    assert "stepped_tower" in _rule_recipe_candidates(bundle, "stacked steps with cylinder top")
+    assert "stepped_tower" in _rule_recipe_candidates(bundle, "tiered base with center pillar")
+    assert "offset_blocks" in _rule_recipe_candidates(bundle, "stepped block shape")
+    assert "stepped_platform" not in _rule_recipe_candidates(bundle, "stepped block shape")
+    assert "pyramid_platform" in _rule_recipe_candidates(bundle, "pedestal block topped by one centered pyramid")
+    assert "pyramid_bridge" not in _rule_recipe_candidates(bundle, "pedestal block topped by one centered pyramid")
+    assert "tower_bridge" in _rule_recipe_candidates(bundle, "two sphere-capped pillars connected by a top beam")
+    assert "cylinder_bridge" not in _rule_recipe_candidates(bundle, "two sphere-capped pillars connected by a top beam")
+    assert "tower_bridge" in _rule_recipe_candidates(bundle, "two vertical towers with spheres and a beam between them")
+    assert "tower_bridge" in _rule_recipe_candidates(bundle, "two capped pillars with beam")
+    assert "arch_posts" not in _rule_recipe_candidates(bundle, "two capped pillars with beam")
+    assert "tower_bridge" in _rule_recipe_candidates(bundle, "twin tower posts joined by a beam")
+    assert "arch_posts" not in _rule_recipe_candidates(bundle, "twin tower posts joined by a beam")
+    assert "tower_bridge" in _rule_recipe_candidates(bundle, "paired round-capped posts carrying an overhead beam")
+    assert "cylinder_bridge" not in _rule_recipe_candidates(bundle, "paired round-capped posts carrying an overhead beam")
+    assert "cylinder_bridge" in _rule_recipe_candidates(bundle, "round post frame with a beam across the top")
+    assert "stepped_pyramid_pair" in _rule_recipe_candidates(bundle, "three-step platform rising to matching pyramids")
+    assert "stepped_pyramid" not in _rule_recipe_candidates(bundle, "three-step platform rising to matching pyramids")
+    assert "capped_arch_posts" in _rule_recipe_candidates(bundle, "two square supports with round tops and a beam")
+    assert "stepped_pyramid_bridge" in _rule_recipe_candidates(bundle, "three platform levels supporting two pyramids and a beam")
+    assert "capped_arch_posts" in _rule_recipe_candidates(bundle, "capped arch frame")
+    assert "capped_arch_posts" in _rule_recipe_candidates(bundle, "block arch with capped posts")
+    assert "capped_arch_posts" in _rule_recipe_candidates(bundle, "two square towers with round caps and beam")
 
 
 def test_stabilize_recipe_operations_preserves_composite_structure():

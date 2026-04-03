@@ -19,6 +19,7 @@ param_loss_weight: 1.0
 hidden_size: 128
 embedding_dim: 64
 train_split: 0.8
+train_prompt_augmentation_limit: 2
 supported_operations:
   - add_cube
   - add_cylinder

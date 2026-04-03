@@ -21,6 +21,8 @@ def test_build_composite_dataset_and_model_forward(tmp_path):
     assert "val" in artifact
     assert "param_vectors" in artifact["train"]
     assert "param_masks" in artifact["train"]
+    assert "lexical_features" in artifact["train"]
+    assert len(artifact["train"]["prompts"]) > int(artifact["train"]["base_sample_count"])
     model = CompositeSequenceNet(
         vocab_size=len(artifact["text_vocab"]["token_to_id"]),
         op_vocab_size=len(artifact["op_vocab"]),
@@ -28,9 +30,11 @@ def test_build_composite_dataset_and_model_forward(tmp_path):
         param_dim=len(artifact["composite_param_feature_order"]),
         embedding_dim=16,
         hidden_size=32,
+        lexical_feature_dim=int(artifact["lexical_feature_dim"]),
     )
     token_ids = torch.tensor(artifact["train"]["token_ids"][:2], dtype=torch.long)
-    sequence_logits, param_vector = model(token_ids)
+    lexical_features = torch.tensor(artifact["train"]["lexical_features"][:2], dtype=torch.float32)
+    sequence_logits, param_vector = model(token_ids, lexical_features=lexical_features)
     assert sequence_logits.shape[0] == token_ids.shape[0]
     assert sequence_logits.shape[1] == artifact["max_ops"]
     assert sequence_logits.shape[2] == len(artifact["op_vocab"])

@@ -63,6 +63,7 @@ TOKEN_SYNONYMS = {
     "topper": "top",
     "post": "pillar",
     "posts": "pillar",
+    "towers": "tower",
     "pillars": "pillar",
     "uprights": "pillar",
     "upright": "pillar",
@@ -83,8 +84,11 @@ TOKEN_SYNONYMS = {
     "crossbar": "beam",
     "joined": "beam",
     "connected": "beam",
+    "overhead": "beam",
     "capped": "top",
+    "caps": "top",
     "topped": "top",
+    "matching": "two",
     "sloped": "ramp",
     "slope": "ramp",
     "wedge": "ramp",
@@ -92,11 +96,14 @@ TOKEN_SYNONYMS = {
     "angled": "ramp",
     "supports": "support",
     "supported": "support",
+    "carrying": "support",
     "holding": "support",
     "supporting": "support",
+    "stepped": "step",
     "levels": "level",
     "steps": "step",
     "tiers": "tier",
+    "tiered": "tier",
     "layered": "tier",
     "tips": "tip",
     "ends": "end",
@@ -112,6 +119,7 @@ RECIPE_HINTS = {
     "stacked_tower": {"base", "cylinder", "pillar", "sphere", "top", "tower"},
     "dual_cylinders": {"base", "two", "cylinder", "pillar", "post"},
     "sphere_on_base": {"base", "sphere", "top"},
+    "dual_spheres_base": {"base", "two", "sphere", "support"},
     "offset_blocks": {"block", "offset", "stacked", "shifted"},
     "sphere_bridge": {"two", "sphere", "beam", "bridge", "support"},
     "arch_posts": {"two", "pillar", "beam", "arch", "frame"},
@@ -119,11 +127,16 @@ RECIPE_HINTS = {
     "pyramid_platform": {"base", "pyramid", "top"},
     "side_spheres_bar": {"beam", "sphere", "side", "post"},
     "stepped_platform": {"step", "tiered", "base", "platform"},
+    "stepped_pyramid": {"step", "tier", "pyramid", "base", "platform"},
+    "stepped_pyramid_pair": {"step", "tier", "pyramid", "two", "base"},
     "pyramid_pair": {"two", "pyramid", "base"},
     "cylinder_bridge": {"two", "cylinder", "beam", "bridge", "support"},
     "pyramid_tower": {"base", "pyramid", "sphere", "top", "tower"},
     "stepped_tower": {"step", "tier", "cylinder", "sphere", "tower", "base"},
     "pyramid_bridge": {"two", "pyramid", "beam", "bridge", "base"},
+    "tower_bridge": {"two", "cylinder", "sphere", "beam", "tower", "base"},
+    "capped_arch_posts": {"two", "pillar", "beam", "sphere", "frame", "arch"},
+    "stepped_pyramid_bridge": {"step", "tier", "pyramid", "two", "beam", "base"},
 }
 
 SHAPE_PARAM_BLEND = 0.35
@@ -212,7 +225,7 @@ def _recipe_cue_bonus(prompt_tokens: set[str], recipe_name: str) -> float:
     if recipe_name == "sphere_bridge":
         if "sphere" in prompt_tokens and ("bridge" in prompt_tokens or ("beam" in prompt_tokens and "support" in prompt_tokens)):
             bonus += 0.8
-        if {"pillar", "side", "center", "single", "tip", "end"} & prompt_tokens:
+        if {"pillar", "tower", "side", "center", "single", "tip", "end"} & prompt_tokens:
             bonus -= 0.45
     elif recipe_name == "side_spheres_bar":
         if ("beam" in prompt_tokens and {"pillar", "side", "center", "single", "tip", "end"} & prompt_tokens and ("sphere" in prompt_tokens or {"tip", "end"} & prompt_tokens)):
@@ -222,6 +235,16 @@ def _recipe_cue_bonus(prompt_tokens: set[str], recipe_name: str) -> float:
     elif recipe_name == "arch_posts":
         if "beam" in prompt_tokens and {"arch", "frame", "pillar", "upright", "vertical"} & prompt_tokens:
             bonus += 0.9
+        if "beam" in prompt_tokens and {"support", "block", "square"} & prompt_tokens and "pyramid" not in prompt_tokens:
+            bonus += 0.65
+        if {"arch", "frame"} & prompt_tokens and "top" in prompt_tokens:
+            bonus -= 0.45
+        if "beam" in prompt_tokens and "frame" in prompt_tokens and "round" in prompt_tokens and "pillar" in prompt_tokens:
+            bonus -= 0.55
+        if "tower" in prompt_tokens:
+            bonus -= 0.7
+        if "beam" in prompt_tokens and "top" in prompt_tokens and {"round", "tower", "cylinder"} & prompt_tokens:
+            bonus -= 0.8
         if "round" in prompt_tokens or "cylinder" in prompt_tokens:
             bonus -= 0.35
         if "sphere" in prompt_tokens:
@@ -234,12 +257,26 @@ def _recipe_cue_bonus(prompt_tokens: set[str], recipe_name: str) -> float:
     elif recipe_name == "stepped_platform":
         if {"step", "tiered", "level", "tier"} & prompt_tokens or ({"stacked", "platform"} <= prompt_tokens):
             bonus += 0.9
-        if {"cylinder", "sphere"} & prompt_tokens:
+        if {"cylinder", "sphere", "pillar", "tower", "top", "pyramid"} & prompt_tokens:
             bonus -= 0.4
+    elif recipe_name == "stepped_pyramid":
+        if ("step" in prompt_tokens or "tier" in prompt_tokens) and "pyramid" in prompt_tokens and ("base" in prompt_tokens or "platform" in prompt_tokens or "pedestal" in prompt_tokens):
+            bonus += 0.95
+        if "two" in prompt_tokens or {"side", "each"} & prompt_tokens:
+            bonus -= 0.55
+        if {"cylinder", "sphere", "pillar", "tower"} & prompt_tokens:
+            bonus -= 0.5
+    elif recipe_name == "stepped_pyramid_pair":
+        if ("step" in prompt_tokens or "tier" in prompt_tokens) and "pyramid" in prompt_tokens and ("two" in prompt_tokens or {"pair", "twin", "each", "side", "matching"} & prompt_tokens):
+            bonus += 1.0
+        if {"beam", "bridge"} & prompt_tokens:
+            bonus -= 0.45
     elif recipe_name == "ramp_tower":
         if "ramp" in prompt_tokens and {"cylinder", "pillar"} & prompt_tokens and {"sphere", "top"} & prompt_tokens:
             bonus += 0.9
     elif recipe_name == "stacked_tower":
+        if {"step", "tier", "ramp"} & prompt_tokens:
+            bonus -= 0.85
         if (
             {"cylinder", "pillar", "tower"} & prompt_tokens
             and "sphere" in prompt_tokens
@@ -250,32 +287,97 @@ def _recipe_cue_bonus(prompt_tokens: set[str], recipe_name: str) -> float:
     elif recipe_name == "sphere_on_base":
         if "sphere" in prompt_tokens and "base" in prompt_tokens and not {"pillar", "cylinder", "ramp", "beam", "bridge"} & prompt_tokens:
             bonus += 0.8
+        if "two" in prompt_tokens:
+            bonus -= 0.75
+        if {"side", "each"} <= prompt_tokens:
+            bonus -= 0.65
+    elif recipe_name == "dual_spheres_base":
+        if (
+            "sphere" in prompt_tokens
+            and "base" in prompt_tokens
+            and ("two" in prompt_tokens or {"side", "each"} <= prompt_tokens)
+            and not {"beam", "bridge", "pillar", "cylinder"} & prompt_tokens
+        ):
+            bonus += 0.95
+        if {"beam", "bridge"} & prompt_tokens:
+            bonus -= 0.6
     elif recipe_name == "cylinder_bridge":
         if (({"cylinder", "beam"} <= prompt_tokens) or ("beam" in prompt_tokens and "round" in prompt_tokens and "pillar" in prompt_tokens)) and ({"bridge", "support", "frame"} & prompt_tokens):
             bonus += 0.9
+        if "beam" in prompt_tokens and "frame" in prompt_tokens and "round" in prompt_tokens and "pillar" in prompt_tokens:
+            bonus += 0.45
         if "sphere" in prompt_tokens:
             bonus -= 0.45
+        if {"tower", "top"} & prompt_tokens and ("sphere" in prompt_tokens or "round" in prompt_tokens):
+            bonus -= 0.75
+    elif recipe_name == "pyramid_platform":
+        if ("two" in prompt_tokens or {"side", "each"} & prompt_tokens or "beam" in prompt_tokens or "bridge" in prompt_tokens):
+            bonus -= 0.8
+        if {"top", "block"} <= prompt_tokens and ("two" in prompt_tokens or {"side", "each", "support", "bridge"} & prompt_tokens):
+            bonus -= 0.5
     elif recipe_name == "pyramid_tower":
         if "pyramid" in prompt_tokens and (("sphere" in prompt_tokens) or ("round" in prompt_tokens and "top" in prompt_tokens) or "tower" in prompt_tokens) and ({"tower", "top", "cap"} & prompt_tokens) and ("base" in prompt_tokens or "platform" in prompt_tokens or "pedestal" in prompt_tokens or "tower" in prompt_tokens):
             bonus += 0.9
     elif recipe_name == "pyramid_pair":
         if "pyramid" in prompt_tokens and "base" in prompt_tokens and ("two" in prompt_tokens or {"side", "each"} & prompt_tokens):
             bonus += 0.85
+        if {"beam", "bridge"} & prompt_tokens or ({"top", "block"} <= prompt_tokens):
+            bonus -= 0.65
+        if {"step", "tier"} & prompt_tokens:
+            bonus -= 0.5
     elif recipe_name == "stepped_tower":
-        if ("step" in prompt_tokens or "tier" in prompt_tokens) and {"cylinder", "pillar"} & prompt_tokens and "sphere" in prompt_tokens:
+        if ("step" in prompt_tokens or "tier" in prompt_tokens) and {"cylinder", "pillar", "tower"} & prompt_tokens and ("sphere" in prompt_tokens or "top" in prompt_tokens or "round" in prompt_tokens or "center" in prompt_tokens):
             bonus += 0.95
     elif recipe_name == "pyramid_bridge":
-        if "pyramid" in prompt_tokens and "beam" in prompt_tokens and ("two" in prompt_tokens or {"bridge", "support"} & prompt_tokens):
+        has_bridge_structure = (
+            ("beam" in prompt_tokens and ("two" in prompt_tokens or {"bridge", "support", "side", "each"} & prompt_tokens))
+            or ({"top", "block"} <= prompt_tokens and ("two" in prompt_tokens or {"bridge", "support", "side", "each"} & prompt_tokens))
+        )
+        if "pyramid" in prompt_tokens and has_bridge_structure:
             bonus += 0.9
+        if "pyramid" not in prompt_tokens:
+            bonus -= 0.8
+        if {"step", "tier"} & prompt_tokens:
+            bonus -= 0.45
+    elif recipe_name == "tower_bridge":
+        if "beam" in prompt_tokens and "tower" in prompt_tokens and ("two" in prompt_tokens or {"pair", "twin"} & prompt_tokens):
+            bonus += 0.75
+        if "beam" in prompt_tokens and "sphere" in prompt_tokens and ({"tower", "pillar", "cylinder"} & prompt_tokens) and ("two" in prompt_tokens or {"pair", "twin"} & prompt_tokens):
+            bonus += 1.0
+        if "beam" in prompt_tokens and "top" in prompt_tokens and "round" in prompt_tokens and ({"tower", "pillar", "cylinder"} & prompt_tokens) and ("two" in prompt_tokens or {"pair", "twin"} & prompt_tokens):
+            bonus += 0.95
+        if "base" in prompt_tokens and "beam" in prompt_tokens and "sphere" in prompt_tokens and {"side", "each"} & prompt_tokens:
+            bonus += 0.55
+        if {"arch", "frame", "square", "block"} & prompt_tokens and "cylinder" not in prompt_tokens and "sphere" not in prompt_tokens:
+            bonus -= 0.75
+    elif recipe_name == "capped_arch_posts":
+        if ({"arch", "frame"} & prompt_tokens) and ("sphere" in prompt_tokens or "top" in prompt_tokens or "round" in prompt_tokens):
+            bonus += 0.95
+        if "beam" in prompt_tokens and ({"arch", "frame", "square", "block"} & prompt_tokens) and ("sphere" in prompt_tokens or "top" in prompt_tokens or "round" in prompt_tokens) and ("two" in prompt_tokens or {"pair", "twin"} & prompt_tokens):
+            bonus += 0.95
+        if "tower" in prompt_tokens and "square" in prompt_tokens and ("top" in prompt_tokens or "round" in prompt_tokens):
+            bonus += 0.55
+        if "cylinder" in prompt_tokens:
+            bonus -= 0.55
+    elif recipe_name == "stepped_pyramid_bridge":
+        if ("step" in prompt_tokens or "tier" in prompt_tokens) and "pyramid" in prompt_tokens and ("beam" in prompt_tokens or "bridge" in prompt_tokens) and ("two" in prompt_tokens or {"pair", "twin", "each", "side"} & prompt_tokens):
+            bonus += 1.0
+        if {"cylinder", "sphere", "tower"} & prompt_tokens:
+            bonus -= 0.4
     elif recipe_name == "offset_blocks":
         if "block" in prompt_tokens and {"offset", "shifted", "sideways"} & prompt_tokens:
             bonus += 0.8
+        if "block" in prompt_tokens and "step" in prompt_tokens and "base" not in prompt_tokens and "platform" not in prompt_tokens:
+            bonus += 0.45
     return bonus
 
 
 def _rule_recipe_candidates(bundle: CompositeInferenceBundle, prompt: str) -> set[str]:
     tokens = _normalize_tokens(bundle.encoder, prompt)
+    raw_prompt = prompt.lower()
     candidates: set[str] = set()
+    has_step_cue = bool({"step", "tier", "level"} & tokens)
+    has_ramp_cue = "ramp" in tokens
 
     if (
         {"base", "pillar", "top"} <= tokens
@@ -284,47 +386,103 @@ def _rule_recipe_candidates(bundle: CompositeInferenceBundle, prompt: str) -> se
         or {"tower", "base", "sphere"} <= tokens
         or {"base", "pillar", "sphere"} <= tokens
         or {"base", "center", "pillar", "sphere"} <= tokens
-    ):
+    ) and not has_step_cue and not has_ramp_cue:
         candidates.add("stacked_tower")
     if ({"two", "cylinder", "base"} <= tokens or {"two", "cylinder", "platform"} <= tokens or {"two", "cylinder", "pedestal"} <= tokens or {"two", "pillar", "base"} <= tokens):
         candidates.add("dual_cylinders")
-    if ({"offset", "block"} <= tokens) or ("shifted" in tokens and "block" in tokens) or ({"upper", "lower", "block"} <= tokens):
+    if "sphere" in tokens and "base" in tokens and ("two" in tokens or {"side", "each"} <= tokens) and not {"beam", "bridge", "pillar", "cylinder", "tower"} & tokens:
+        candidates.add("dual_spheres_base")
+    if ({"offset", "block"} <= tokens) or ("shifted" in tokens and "block" in tokens) or ({"upper", "lower", "block"} <= tokens) or ({"step", "block"} <= tokens and "base" not in tokens and "platform" not in tokens):
         candidates.add("offset_blocks")
     if "sphere" in tokens and ({"bridge", "beam"} & tokens) and ({"two", "support"} & tokens) and not ({"pillar", "side", "center", "single", "tip", "end"} & tokens):
         candidates.add("sphere_bridge")
-    if (("cylinder" in tokens or ("round" in tokens and "pillar" in tokens)) and (({"bridge", "beam"} & tokens) or ({"top", "block"} <= tokens)) and ({"two", "support", "frame"} & tokens)):
+    if (
+        ("cylinder" in tokens or ("round" in tokens and "pillar" in tokens))
+        and (({"bridge", "beam"} & tokens) or ({"top", "block"} <= tokens))
+        and ({"two", "support", "frame"} & tokens)
+        and not ("round" in tokens and "top" in tokens and "frame" not in tokens)
+    ):
         candidates.add("cylinder_bridge")
     if (
         ("arch" in tokens and "cylinder" not in tokens)
         or ("frame" in tokens and "round" not in tokens and "tier" not in tokens and "cylinder" not in tokens)
         or (
             "beam" in tokens
-            and "two" in tokens
-            and {"pillar", "upright", "vertical"} & tokens
+            and ("two" in tokens or {"support", "square", "block"} & tokens)
+            and {"pillar", "upright", "vertical", "support", "square", "block"} & tokens
             and "sphere" not in tokens
             and "round" not in tokens
+            and "tower" not in tokens
             and "cylinder" not in tokens
+            and "pyramid" not in tokens
+            and "capped" not in raw_prompt
         )
     ):
         candidates.add("arch_posts")
     if "ramp" in tokens and ("pillar" in tokens or "cylinder" in tokens) and ("sphere" in tokens or "top" in tokens):
         candidates.add("ramp_tower")
-    if "pyramid" in tokens and ("two" in tokens or ({"side", "each"} & tokens and "base" in tokens)):
+    if "pyramid" in tokens and ("two" in tokens or ({"side", "each"} & tokens and "base" in tokens)) and not has_step_cue and not ({"beam", "bridge"} & tokens or ({"top", "block"} <= tokens)):
         candidates.add("pyramid_pair")
-    elif "pyramid" in tokens and "base" in tokens and not (("sphere" in tokens) or ("round" in tokens and "top" in tokens)):
+    elif (
+        "pyramid" in tokens
+        and "base" in tokens
+        and not has_step_cue
+        and "two" not in tokens
+        and not ({"side", "each"} & tokens)
+        and "beam" not in tokens
+        and "bridge" not in tokens
+        and not (("sphere" in tokens) or ("round" in tokens and "top" in tokens))
+    ):
         candidates.add("pyramid_platform")
-    if ("step" in tokens or "tier" in tokens) and {"cylinder", "pillar"} & tokens and "sphere" in tokens:
+    if has_step_cue and {"cylinder", "pillar", "tower"} & tokens and ("sphere" in tokens or "top" in tokens or "round" in tokens or "center" in tokens):
         candidates.add("stepped_tower")
-    if "pyramid" in tokens and "beam" in tokens and ("two" in tokens or {"bridge", "support"} & tokens):
+    if has_step_cue and "pyramid" in tokens and ("base" in tokens or "platform" in tokens or "pedestal" in tokens) and "two" not in tokens and not {"cylinder", "sphere", "pillar", "tower"} & tokens:
+        candidates.add("stepped_pyramid")
+    if has_step_cue and "pyramid" in tokens and ("two" in tokens or {"side", "each", "matching"} & tokens) and ("base" in tokens or "platform" in tokens or "pedestal" in tokens):
+        candidates.add("stepped_pyramid_pair")
+    if "pyramid" in tokens and (
+        ("beam" in tokens and ("two" in tokens or {"bridge", "support", "side", "each"} & tokens))
+        or ({"top", "block"} <= tokens and ("two" in tokens or {"bridge", "support", "side", "each"} & tokens))
+    ):
         candidates.add("pyramid_bridge")
+    if (
+        "beam" in tokens
+        and ("sphere" in tokens or ("round" in tokens and "top" in tokens) or "tower" in tokens or "capped" in raw_prompt)
+        and ("two" in tokens or {"side", "each"} & tokens or {"pair", "twin"} & tokens)
+        and {"tower", "pillar", "cylinder", "base"} & tokens
+    ):
+        candidates.add("tower_bridge")
+    if "beam" in tokens and "tower" in tokens and ("two" in tokens or {"pair", "twin"} & tokens):
+        candidates.add("tower_bridge")
+    if (
+        (
+            ({"arch", "frame"} & tokens and ("top" in tokens or "round" in tokens or "capped" in raw_prompt))
+            or (
+                "beam" in tokens
+                and ("sphere" in tokens or "top" in tokens or "round" in tokens or "capped" in raw_prompt)
+                and ("two" in tokens or {"pair", "twin"} & tokens)
+                and {"arch", "frame", "square", "block", "pillar"} & tokens
+            )
+        )
+        and "cylinder" not in tokens
+    ):
+        candidates.add("capped_arch_posts")
     if "beam" in tokens and {"pillar", "side", "center", "single", "tip", "end"} & tokens and ("sphere" in tokens or {"tip", "end"} & tokens):
         candidates.add("side_spheres_bar")
-    if "step" in tokens or "tiered" in tokens or "level" in tokens or "tier" in tokens or ({"stacked", "platform"} <= tokens):
+    if (
+        "step" in tokens
+        or "tiered" in tokens
+        or "level" in tokens
+        or "tier" in tokens
+        or ({"stacked", "platform"} <= tokens)
+    ) and not ({"cylinder", "pillar", "tower", "sphere", "top", "round", "pyramid"} & tokens) and not ("block" in tokens and "base" not in tokens and "platform" not in tokens):
         candidates.add("stepped_platform")
-    if "sphere" in tokens and "base" in tokens and not {"pillar", "cylinder", "ramp", "beam", "bridge", "tower"} & tokens:
+    if "sphere" in tokens and "base" in tokens and "two" not in tokens and not ({"side", "each"} <= tokens) and not {"pillar", "cylinder", "ramp", "beam", "bridge", "tower"} & tokens:
         candidates.add("sphere_on_base")
     if "pyramid" in tokens and (("sphere" in tokens) or ("round" in tokens and "top" in tokens) or "tower" in tokens) and ("base" in tokens or "platform" in tokens or "pedestal" in tokens or "tower" in tokens):
         candidates.add("pyramid_tower")
+    if has_step_cue and "pyramid" in tokens and ("beam" in tokens or "bridge" in tokens or ({"top", "block"} <= tokens)) and ("two" in tokens or {"pair", "twin", "each", "side"} & tokens):
+        candidates.add("stepped_pyramid_bridge")
     return candidates
 
 
@@ -400,6 +558,22 @@ def _stabilize_recipe_operations(recipe_name: str, operations: list[dict]) -> li
             bridge_height = float(bridge_op["params"]["width"]) * _scale_param(bridge_scale if bridge_scale["op"] == "scale" else None, "sy")
             bridge_y = sphere_y + max(left_radius, right_radius) + (bridge_height / 2.0)
             _set_transform(bridge_op, x=0.0, y=bridge_y, z=0.0)
+
+    elif recipe_name == "dual_spheres_base" and len(adjusted) >= 3:
+        base_op, left_sphere, right_sphere = adjusted[0], adjusted[1], adjusted[2]
+        if base_op["op"] == "add_rectangular_prism" and left_sphere["op"] == "add_sphere" and right_sphere["op"] == "add_sphere":
+            base_height = float(base_op["params"]["height"])
+            left_radius = float(left_sphere["params"]["radius"])
+            right_radius = float(right_sphere["params"]["radius"])
+            span = max(
+                abs(_transform_value(left_sphere, "x")),
+                abs(_transform_value(right_sphere, "x")),
+                float(base_op["params"]["width"]) * 0.18,
+            )
+            sphere_y = (base_height / 2.0) + max(left_radius, right_radius)
+            _set_transform(base_op, x=0.0, y=0.0, z=0.0)
+            _set_transform(left_sphere, x=-span, y=sphere_y, z=0.0)
+            _set_transform(right_sphere, x=span, y=sphere_y, z=0.0)
 
     elif recipe_name == "side_spheres_bar" and len(adjusted) >= 5:
         bar_op, left_sphere, right_sphere, post_op = adjusted[0], adjusted[1], adjusted[2], adjusted[3]
@@ -521,6 +695,49 @@ def _stabilize_recipe_operations(recipe_name: str, operations: list[dict]) -> li
             _set_transform(pillar_op, x=0.0, y=pillar_y, z=0.0)
             _set_transform(top_op, x=0.0, y=pillar_y + (pillar_h / 2.0) + sphere_r, z=0.0)
 
+    elif recipe_name == "stepped_pyramid" and len(adjusted) >= 4:
+        base1, base2, base3, pyramid_op = adjusted[0], adjusted[1], adjusted[2], adjusted[3]
+        if (
+            base1["op"] == "add_rectangular_prism"
+            and base2["op"] == "add_rectangular_prism"
+            and base3["op"] == "add_rectangular_prism"
+            and pyramid_op["op"] == "add_pyramid"
+        ):
+            h1 = float(base1["params"]["height"])
+            h2 = float(base2["params"]["height"])
+            h3 = float(base3["params"]["height"])
+            pyramid_h = float(pyramid_op["params"]["height"])
+            _set_transform(base1, x=0.0, y=0.0, z=0.0)
+            _set_transform(base2, x=0.0, y=(h1 / 2.0) + (h2 / 2.0), z=0.0)
+            _set_transform(base3, x=0.0, y=h1 + (h2 / 2.0) + (h3 / 2.0), z=0.0)
+            pyramid_y = h1 + h2 + (h3 / 2.0) + (pyramid_h / 2.0)
+            _set_transform(pyramid_op, x=0.0, y=pyramid_y, z=0.0)
+
+    elif recipe_name == "stepped_pyramid_pair" and len(adjusted) >= 5:
+        base1, base2, base3, left_pyramid, right_pyramid = adjusted[0], adjusted[1], adjusted[2], adjusted[3], adjusted[4]
+        if (
+            base1["op"] == "add_rectangular_prism"
+            and base2["op"] == "add_rectangular_prism"
+            and base3["op"] == "add_rectangular_prism"
+            and left_pyramid["op"] == "add_pyramid"
+            and right_pyramid["op"] == "add_pyramid"
+        ):
+            h1 = float(base1["params"]["height"])
+            h2 = float(base2["params"]["height"])
+            h3 = float(base3["params"]["height"])
+            left_h = float(left_pyramid["params"]["height"])
+            right_h = float(right_pyramid["params"]["height"])
+            span = max(
+                abs(_transform_value(left_pyramid, "x")),
+                abs(_transform_value(right_pyramid, "x")),
+                float(base3["params"]["width"]) * 0.16,
+            )
+            _set_transform(base1, x=0.0, y=0.0, z=0.0)
+            _set_transform(base2, x=0.0, y=(h1 / 2.0) + (h2 / 2.0), z=0.0)
+            _set_transform(base3, x=0.0, y=h1 + (h2 / 2.0) + (h3 / 2.0), z=0.0)
+            _set_transform(left_pyramid, x=-span, y=h1 + h2 + (h3 / 2.0) + (left_h / 2.0), z=0.0)
+            _set_transform(right_pyramid, x=span, y=h1 + h2 + (h3 / 2.0) + (right_h / 2.0), z=0.0)
+
     elif recipe_name == "pyramid_bridge" and len(adjusted) >= 5:
         base_op, left_pyramid, right_pyramid, beam_op, beam_scale = adjusted[0], adjusted[1], adjusted[2], adjusted[3], adjusted[4]
         if (
@@ -538,14 +755,88 @@ def _stabilize_recipe_operations(recipe_name: str, operations: list[dict]) -> li
             _set_transform(right_pyramid, x=span, y=(base_h / 2.0) + (float(right_pyramid["params"]["height"]) / 2.0), z=0.0)
             _set_transform(beam_op, x=0.0, y=base_h + pyramid_h + (beam_h / 2.0), z=0.0)
 
+    elif recipe_name == "tower_bridge" and len(adjusted) >= 7:
+        base_op, left_cylinder, right_cylinder, left_sphere, right_sphere, beam_op, beam_scale = adjusted[:7]
+        if (
+            base_op["op"] == "add_rectangular_prism"
+            and left_cylinder["op"] == "add_cylinder"
+            and right_cylinder["op"] == "add_cylinder"
+            and left_sphere["op"] == "add_sphere"
+            and right_sphere["op"] == "add_sphere"
+            and beam_op["op"] == "add_cube"
+        ):
+            base_h = float(base_op["params"]["height"])
+            left_h = float(left_cylinder["params"]["height"])
+            right_h = float(right_cylinder["params"]["height"])
+            left_r = float(left_sphere["params"]["radius"])
+            right_r = float(right_sphere["params"]["radius"])
+            beam_h = float(beam_op["params"]["width"]) * _scale_param(beam_scale if beam_scale["op"] == "scale" else None, "sy")
+            span = max(
+                abs(_transform_value(left_cylinder, "x")),
+                abs(_transform_value(right_cylinder, "x")),
+                float(base_op["params"]["width"]) * 0.18,
+            )
+            _set_transform(base_op, x=0.0, y=0.0, z=0.0)
+            _set_transform(left_cylinder, x=-span, y=(base_h / 2.0) + (left_h / 2.0), z=0.0)
+            _set_transform(right_cylinder, x=span, y=(base_h / 2.0) + (right_h / 2.0), z=0.0)
+            _set_transform(left_sphere, x=-span, y=base_h + left_h + left_r, z=0.0)
+            _set_transform(right_sphere, x=span, y=base_h + right_h + right_r, z=0.0)
+            _set_transform(beam_op, x=0.0, y=base_h + max(left_h + (left_r * 2.0), right_h + (right_r * 2.0)) + (beam_h / 2.0), z=0.0)
+
+    elif recipe_name == "capped_arch_posts" and len(adjusted) >= 6:
+        left_post, right_post, left_cap, right_cap, beam_op, beam_scale = adjusted[:6]
+        if (
+            left_post["op"] == "add_rectangular_prism"
+            and right_post["op"] == "add_rectangular_prism"
+            and left_cap["op"] == "add_sphere"
+            and right_cap["op"] == "add_sphere"
+            and beam_op["op"] == "add_cube"
+        ):
+            left_h = float(left_post["params"]["height"])
+            right_h = float(right_post["params"]["height"])
+            left_r = float(left_cap["params"]["radius"])
+            right_r = float(right_cap["params"]["radius"])
+            beam_h = float(beam_op["params"]["width"]) * _scale_param(beam_scale if beam_scale["op"] == "scale" else None, "sy")
+            span = max(abs(_transform_value(left_post, "x")), abs(_transform_value(right_post, "x")), float(left_post["params"]["width"]) * 1.2)
+            _set_transform(left_post, x=-span, y=left_h / 2.0, z=0.0)
+            _set_transform(right_post, x=span, y=right_h / 2.0, z=0.0)
+            _set_transform(left_cap, x=-span, y=left_h + left_r, z=0.0)
+            _set_transform(right_cap, x=span, y=right_h + right_r, z=0.0)
+            _set_transform(beam_op, x=0.0, y=max(left_h + (left_r * 2.0), right_h + (right_r * 2.0)) + (beam_h / 2.0), z=0.0)
+
+    elif recipe_name == "stepped_pyramid_bridge" and len(adjusted) >= 7:
+        base1, base2, base3, left_pyramid, right_pyramid, beam_op, beam_scale = adjusted[:7]
+        if (
+            base1["op"] == "add_rectangular_prism"
+            and base2["op"] == "add_rectangular_prism"
+            and base3["op"] == "add_rectangular_prism"
+            and left_pyramid["op"] == "add_pyramid"
+            and right_pyramid["op"] == "add_pyramid"
+            and beam_op["op"] == "add_cube"
+        ):
+            h1 = float(base1["params"]["height"])
+            h2 = float(base2["params"]["height"])
+            h3 = float(base3["params"]["height"])
+            left_h = float(left_pyramid["params"]["height"])
+            right_h = float(right_pyramid["params"]["height"])
+            beam_h = float(beam_op["params"]["width"]) * _scale_param(beam_scale if beam_scale["op"] == "scale" else None, "sy")
+            span = max(abs(_transform_value(left_pyramid, "x")), abs(_transform_value(right_pyramid, "x")), float(base3["params"]["width"]) * 0.16)
+            _set_transform(base1, x=0.0, y=0.0, z=0.0)
+            _set_transform(base2, x=0.0, y=(h1 / 2.0) + (h2 / 2.0), z=0.0)
+            _set_transform(base3, x=0.0, y=h1 + (h2 / 2.0) + (h3 / 2.0), z=0.0)
+            _set_transform(left_pyramid, x=-span, y=h1 + h2 + (h3 / 2.0) + (left_h / 2.0), z=0.0)
+            _set_transform(right_pyramid, x=span, y=h1 + h2 + (h3 / 2.0) + (right_h / 2.0), z=0.0)
+            _set_transform(beam_op, x=0.0, y=h1 + h2 + h3 + max(left_h, right_h) + (beam_h / 2.0), z=0.0)
+
     return adjusted
 
 
 def _predict_composite_prompt_result(bundle: CompositeInferenceBundle, prompt: str) -> CompositePredictionResult:
     token_ids = bundle.encoder.encode(prompt, max_length=bundle.max_prompt_length)
     token_tensor = torch.tensor([token_ids], dtype=torch.long)
+    lexical_tensor = torch.tensor([bundle.encoder.encode_lexical_features(prompt)], dtype=torch.float32)
     with torch.no_grad():
-        sequence_logits, param_predictions = bundle.model(token_tensor)
+        sequence_logits, param_predictions = bundle.model(token_tensor, lexical_features=lexical_tensor)
         predicted_ids = sequence_logits.argmax(dim=-1).squeeze(0).tolist()
     predicted_ops = [bundle.op_id_to_name[index] for index in predicted_ids if bundle.op_id_to_name[index] != "<pad>"]
     template = _select_template(bundle, prompt, predicted_ids)

@@ -30,7 +30,7 @@ Working baseline status:
 - composite append-safe generation and held-out prompt evaluation are now in place
 - composite artifacts now support a true held-out prompt split excluded from training
 - composite inference now includes recipe-aware routing and structural stabilization for the current additive recipe family
-- the composite prompt library now spans 15 additive recipe families with broader paraphrase coverage
+- the composite prompt library now spans 21 additive recipe families with broader paraphrase coverage
 
 Latest visual inspection asset:
 
@@ -160,8 +160,11 @@ pytest
 - Composite generation currently supports additive primitives plus `scale` and `translate`.
 - Boolean subtraction is explicitly deferred to a later composite phase.
 - Composite sequence training now includes a second head for normalized composite parameter regression.
+- Composite sequence training now also uses lexical prompt features and train-split prompt augmentation from each recipe family's in-library prompts.
 - Composite prompt inference reconstructs meshes by selecting a recipe-family template, then decoding learned dimensions against that structure with layout anchored to the recipe template.
 - Composite prompt evaluation reports recipe match, operation-sequence match, and structural checks for canonical prompts across the current recipe family.
 - Held-out composite prompt evaluation now reads the actual held-out artifact split instead of only a hardcoded prompt list.
-- The current composite dataset has been expanded to a 15-recipe additive baseline.
-- The latest harder 15-family split now produces non-perfect canonical and held-out reports, which is the current composite evaluation signal.
+- The current composite dataset has been expanded to a 21-recipe additive baseline.
+- The latest 21-family split remains intentionally hard: canonical prompt evaluation is `126/126`, while held-out prompt evaluation is `829/876`.
+- The current held-out misses are concentrated in `sphere_bridge`, `cylinder_bridge`, and `arch_posts` being pulled into `capped_arch_posts`.
+- The repo now includes a first model-facing generalization pass through lexical prompt features and augmented train prompts, but the held-out split is still hard enough that the next meaningful work is on dataset realism and learned responsibility rather than another rule loop.

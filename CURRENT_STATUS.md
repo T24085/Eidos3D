@@ -107,14 +107,14 @@ The project now also has a real composite dataset baseline:
 
 Current composite dataset:
 
-- `2,400` samples in [data/composite/metadata/composite_metadata.csv](C:\Users\edchr\OneDrive\Desktop\Taylor\MachineLearningDesign\data\composite\metadata\composite_metadata.csv)
+- `3,960` samples in [data/composite/metadata/composite_metadata.csv](C:\Users\edchr\OneDrive\Desktop\Taylor\MachineLearningDesign\data\composite\metadata\composite_metadata.csv)
 - matching STL files in [data/composite/stl](C:\Users\edchr\OneDrive\Desktop\Taylor\MachineLearningDesign\data\composite\stl)
 - processed artifact in [composite_dataset.pt](C:\Users\edchr\OneDrive\Desktop\Taylor\MachineLearningDesign\data\composite\processed\composite_dataset.pt)
 
 Current composite artifact split:
 
-- trainable examples: `1,981`
-- held-out examples: `419`
+- trainable examples: `3,084`
+- held-out examples: `876`
 
 Current recipe coverage:
 
@@ -128,11 +128,17 @@ Current recipe coverage:
 - `sphere_bridge`
 - `sphere_on_base`
 - `dual_cylinders`
+- `dual_spheres_base`
 - `stacked_tower`
 - `cylinder_bridge`
 - `pyramid_tower`
 - `stepped_tower`
+- `stepped_pyramid`
 - `pyramid_bridge`
+- `stepped_pyramid_pair`
+- `tower_bridge`
+- `capped_arch_posts`
+- `stepped_pyramid_bridge`
 
 Supported composite operations in the current baseline:
 
@@ -165,6 +171,10 @@ Current formulation:
 - targets:
   - fixed-length operation-token sequence
   - normalized fixed-length composite parameter vector
+- training signal:
+  - token sequence inputs
+  - lexical prompt feature inputs
+  - train-split prompt augmentation using alternate in-family prompts
 - scope: additive recipes only
 - held-out prompt rows are excluded from training and validation
 
@@ -179,9 +189,9 @@ Current composite dataset report:
 
 Current composite report highlights:
 
-- sample count: `2,400`
+- sample count: `3,960`
 - valid rebuild rate: `1.0`
-- mean extent: about `42.123`
+- mean extent: about `42.334`
 
 Current composite training result:
 
@@ -193,18 +203,18 @@ This is useful as a proof of pipeline correctness, but it is still likely overfi
 
 Current composite prompt evaluation result:
 
-- recipe match rate: about `0.9588`
-- exact sequence match rate: about `0.9588`
+- recipe match rate: `1.0`
+- exact sequence match rate: `1.0`
 - structure pass rate: `1.0`
-- evaluated canonical prompt cases: `97`
+- evaluated canonical prompt cases: `126`
 
 Current composite held-out prompt evaluation result:
 
-- recipe match rate: about `0.9594`
-- sequence signature match rate: about `0.9594`
-- structure pass rate: about `0.9594`
-- overall pass rate: about `0.9594`
-- evaluated held-out prompt rows: `419`
+- recipe match rate: about `0.9463`
+- sequence signature match rate: about `0.9463`
+- structure pass rate: about `0.9783`
+- overall pass rate: about `0.9463`
+- evaluated held-out prompt rows: `876`
 
 ## Composite Inference Check
 
@@ -241,8 +251,11 @@ Recent fixes that materially improved composite output quality:
 - composite training now predicts normalized composite parameter vectors and composite inference uses those learned dimensions inside the selected recipe family
 - composite preprocessing now builds a true held-out prompt split so some generated prompt variants are excluded from training
 - composite inference now applies recipe-specific structural stabilization after parameter decoding for families like `sphere_on_base`, `sphere_bridge`, `side_spheres_bar`, `dual_cylinders`, `offset_blocks`, `stacked_tower`, and `ramp_tower`
-- the composite prompt library now covers 15 recipe families with broader train and held-out paraphrase variation
-- composite routing now handles the widened family overlap across `cylinder_bridge`, `pyramid_tower`, `pyramid_pair`, `stepped_platform`, `stacked_tower`, `ramp_tower`, `stepped_tower`, and `pyramid_bridge`
+- the composite prompt library now covers 21 recipe families with broader train and held-out paraphrase variation
+- composite routing now handles the widened family overlap across `cylinder_bridge`, `pyramid_tower`, `pyramid_pair`, `stepped_platform`, `stacked_tower`, `ramp_tower`, `stepped_tower`, `pyramid_bridge`, `dual_spheres_base`, `stepped_pyramid`, `tower_bridge`, `stepped_pyramid_pair`, `capped_arch_posts`, and `stepped_pyramid_bridge`
+- composite training now refreshes checkpoints correctly even when the best exact-sequence score ties, so newer artifacts replace stale checkpoints
+- composite preprocessing now expands the train split with alternate in-family prompts, growing the current train prompt count from `2,467` base examples to `7,401` prompt records
+- composite sequence training and inference now consume explicit lexical prompt features in addition to token embeddings
 
 ## What Is Solid
 
@@ -262,7 +275,9 @@ Recent fixes that materially improved composite output quality:
 - composite inference still anchors explicit layout transforms to the selected recipe template rather than freely predicting full spatial arrangement
 - the current composite model has learned the current recipe family, but that family is still not diverse enough to claim robust generalization
 - the held-out split is still recipe-family constrained rather than a broader external prompt distribution
-- the harder 15-family split now exposes concentrated overlap between `stepped_tower`, `stacked_tower`, `ramp_tower`, `pyramid_bridge`, `pyramid_pair`, and `arch_posts`
+- the current 21-family split remains usefully hard, but further routing changes are now showing diminishing returns
+- the latest focused router pass cleaned up canonical prompt routing for the new families, but held-out failures remain concentrated around `sphere_bridge -> capped_arch_posts`, `cylinder_bridge -> capped_arch_posts`, and `arch_posts -> capped_arch_posts`
+- the first model-facing generalization pass is now in place, but it did not materially improve the current held-out bottlenecks, which means the next gains will need better dataset realism or a less template-anchored composite decoder rather than more prompt rephrasing alone
 
 ## Recommended Next Steps
 
@@ -272,8 +287,7 @@ Priority order:
 2. Grow the primitive dataset further in adjective-focused and balanced chunks.
 3. Keep using the contrast evaluator after retraining to catch prompt regressions early.
 4. Add more prompt templates and synonym coverage without exploding ambiguity.
-5. Expand the recipe family again with more spatial layouts and longer sequences before claiming useful generalization.
-6. Relax the transform anchor gradually so learned layout prediction can take over where it is stable.
-7. Tighten routing and recipe cues for the remaining overlap families in the 15-family split.
-8. Expand spatial variety and longer additive sequences before relaxing transform anchors or adding booleans.
-9. Only after that, consider controlled boolean subtraction support.
+5. Stop the routing cycle here and shift effort into dataset realism and learned layout/parameter responsibility.
+6. Add a stricter composite evaluation track that measures family generalization without immediately patching router rules after each miss.
+7. Relax the transform anchor gradually so learned layout prediction can take over where it is stable.
+8. Only after that, consider controlled boolean subtraction support.
