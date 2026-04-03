@@ -1,0 +1,37 @@
+seed: 42
+count: 1000
+render_previews: true
+metadata_csv_name: primitive_metadata.csv
+metadata_jsonl_name: primitive_metadata.jsonl
+prompt_selection:
+  descriptive_bias: 0.9
+
+directories:
+  metadata_dir: data/metadata
+  stl_dir: data/stl
+  preview_dir: data/previews
+
+shape_probabilities:
+  cube: 0.12
+  rectangular_prism: 0.16
+  cylinder: 0.16
+  cone: 0.12
+  sphere: 0.12
+  torus: 0.10
+  pyramid: 0.11
+  wedge: 0.11
+
+parameter_ranges:
+  width: [5.0, 60.0]
+  height: [5.0, 80.0]
+  depth: [5.0, 60.0]
+  radius: [3.0, 30.0]
+  inner_radius: [2.0, 20.0]
+  outer_radius: [5.0, 30.0]
+  thickness: [1.0, 10.0]
+  top_radius: [1.0, 20.0]
+
+mesh_validation:
+  require_watertight: false
+  max_triangles: 20000
+  max_extent: 150.0

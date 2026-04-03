@@ -1,0 +1,188 @@
+"""Build a training artifact for composite prompt-to-operation modeling."""
+
+from __future__ import annotations
+
+import argparse
+import ast
+import json
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import torch
+
+from src.data_generation.composite_prompt_library import classify_composite_prompt
+from src.preprocessing.composite_param_codec import (
+    COMPOSITE_PARAM_FEATURE_ORDER,
+    build_composite_param_stats,
+    encode_composite_operations,
+)
+from src.preprocessing.split_data import split_indices
+from src.preprocessing.text_encoder import VocabularyEncoder
+from src.utils.config_loader import load_yaml_config
+from src.utils.file_utils import ensure_directory
+from src.utils.logging_utils import configure_logging
+from src.utils.random_utils import set_global_seed
+
+
+PAD_OP = "<pad>"
+
+
+def _parse_operations(value: str | list[dict]) -> list[dict]:
+    if isinstance(value, list):
+        return value
+    try:
+        return json.loads(value)
+    except json.JSONDecodeError:
+        return ast.literal_eval(value)
+
+
+def build_composite_dataset(
+    metadata_csv_path: str | Path,
+    output_path: str | Path,
+    *,
+    train_split: float = 0.8,
+    seed: int = 42,
+    max_prompt_length: int = 10,
+    max_ops: int = 5,
+) -> dict:
+    logger = configure_logging("outputs/logs/build_composite_dataset.log")
+    set_global_seed(seed)
+    frame = pd.read_csv(metadata_csv_path)
+
+    prompts = frame["prompt"].astype(str).tolist()
+    operations_per_sample = [_parse_operations(value) for value in frame["operations"].tolist()]
+    recipe_names = frame["recipe_name"].astype(str).tolist()
+    if "prompt_split" in frame.columns:
+        prompt_splits = [str(value) for value in frame["prompt_split"].tolist()]
+    else:
+        prompt_splits = [classify_composite_prompt(recipe_name, prompt) for recipe_name, prompt in zip(recipe_names, prompts, strict=True)]
+
+    trainable_prompts = [prompt for prompt, prompt_split in zip(prompts, prompt_splits, strict=True) if prompt_split != "heldout"]
+    text_encoder = VocabularyEncoder().fit(trainable_prompts)
+    token_ids = np.asarray(
+        [text_encoder.encode(prompt, max_length=max_prompt_length) for prompt in prompts],
+        dtype=np.int64,
+    )
+
+    op_vocab = {PAD_OP: 0}
+    for operations in operations_per_sample:
+        for operation in operations[:max_ops]:
+            op_name = operation["op"]
+            if op_name not in op_vocab:
+                op_vocab[op_name] = len(op_vocab)
+
+    op_sequences: list[list[int]] = []
+    for operations in operations_per_sample:
+        encoded = [op_vocab[operation["op"]] for operation in operations[:max_ops]]
+        encoded += [op_vocab[PAD_OP]] * max(0, max_ops - len(encoded))
+        op_sequences.append(encoded[:max_ops])
+
+    param_stats = build_composite_param_stats(operations_per_sample, max_ops=max_ops)
+    normalized_param_vectors: list[list[float]] = []
+    param_masks: list[list[int]] = []
+    for operations in operations_per_sample:
+        normalized_vector, mask = encode_composite_operations(
+            operations,
+            max_ops=max_ops,
+            stats=param_stats,
+            normalize=True,
+        )
+        normalized_param_vectors.append(normalized_vector)
+        param_masks.append(mask)
+
+    recipe_vocab = {name: index for index, name in enumerate(sorted(set(recipe_names)))}
+    recipe_indices = np.asarray([recipe_vocab[name] for name in recipe_names], dtype=np.int64)
+
+    trainable_indices = [index for index, prompt_split in enumerate(prompt_splits) if prompt_split != "heldout"]
+    heldout_indices = [index for index, prompt_split in enumerate(prompt_splits) if prompt_split == "heldout"]
+    train_indices, val_indices = split_indices(trainable_indices, train_fraction=train_split, seed=seed)
+    artifact = {
+        "train": {
+            "token_ids": token_ids[train_indices].tolist(),
+            "op_sequences": np.asarray(op_sequences, dtype=np.int64)[train_indices].tolist(),
+            "param_vectors": np.asarray(normalized_param_vectors, dtype=np.float32)[train_indices].tolist(),
+            "param_masks": np.asarray(param_masks, dtype=np.float32)[train_indices].tolist(),
+            "recipe_indices": recipe_indices[train_indices].tolist(),
+            "prompts": [prompts[i] for i in train_indices],
+        },
+        "val": {
+            "token_ids": token_ids[val_indices].tolist(),
+            "op_sequences": np.asarray(op_sequences, dtype=np.int64)[val_indices].tolist(),
+            "param_vectors": np.asarray(normalized_param_vectors, dtype=np.float32)[val_indices].tolist(),
+            "param_masks": np.asarray(param_masks, dtype=np.float32)[val_indices].tolist(),
+            "recipe_indices": recipe_indices[val_indices].tolist(),
+            "prompts": [prompts[i] for i in val_indices],
+        },
+        "heldout": {
+            "token_ids": token_ids[heldout_indices].tolist(),
+            "op_sequences": np.asarray(op_sequences, dtype=np.int64)[heldout_indices].tolist(),
+            "param_vectors": np.asarray(normalized_param_vectors, dtype=np.float32)[heldout_indices].tolist(),
+            "param_masks": np.asarray(param_masks, dtype=np.float32)[heldout_indices].tolist(),
+            "recipe_indices": recipe_indices[heldout_indices].tolist(),
+            "prompts": [prompts[i] for i in heldout_indices],
+        },
+        "text_vocab": text_encoder.to_dict(),
+        "op_vocab": op_vocab,
+        "recipe_vocab": recipe_vocab,
+        "composite_param_feature_order": COMPOSITE_PARAM_FEATURE_ORDER,
+        "composite_param_stats": param_stats,
+        "max_prompt_length": max_prompt_length,
+        "max_ops": max_ops,
+        "metadata_csv_path": Path(metadata_csv_path).as_posix(),
+        "examples": [
+            {
+                "id": frame.iloc[index]["id"],
+                "prompt": prompts[index],
+                "recipe_name": recipe_names[index],
+                "prompt_split": prompt_splits[index],
+                "operations": operations_per_sample[index],
+                "op_sequence": op_sequences[index],
+                "param_vector": normalized_param_vectors[index],
+                "param_mask": param_masks[index],
+            }
+            for index in trainable_indices
+        ],
+        "heldout_examples": [
+            {
+                "id": frame.iloc[index]["id"],
+                "prompt": prompts[index],
+                "recipe_name": recipe_names[index],
+                "prompt_split": prompt_splits[index],
+                "operations": operations_per_sample[index],
+                "op_sequence": op_sequences[index],
+                "param_vector": normalized_param_vectors[index],
+                "param_mask": param_masks[index],
+            }
+            for index in heldout_indices
+        ],
+    }
+    output_target = Path(output_path)
+    ensure_directory(output_target.parent)
+    torch.save(artifact, output_target)
+    logger.info("Saved composite dataset artifact to %s", output_target)
+    return artifact
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Build composite training artifact")
+    parser.add_argument("--config", default="configs/composite_config.yaml")
+    parser.add_argument("--metadata-csv", default=None)
+    parser.add_argument("--output-path", default=None)
+    return parser.parse_args()
+
+
+def main() -> None:
+    args = parse_args()
+    config = load_yaml_config(args.config)
+    build_composite_dataset(
+        metadata_csv_path=args.metadata_csv or config.get("metadata_csv_path", "data/composite/metadata/composite_metadata.csv"),
+        output_path=args.output_path or config.get("processed_dataset_path", "data/composite/processed/composite_dataset.pt"),
+        train_split=float(config.get("train_split", 0.8)),
+        seed=int(config.get("seed", 42)),
+        max_ops=int(config.get("max_operations", 5)),
+    )
+
+
+if __name__ == "__main__":
+    main()

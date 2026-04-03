@@ -1,0 +1,30 @@
+seed: 42
+count: 240
+output_dir: data/composite
+include_heldout_prompts: true
+heldout_prompt_probability: 0.3
+max_operations: 7
+boolean_subtraction_reserved: true
+metadata_csv_path: data/composite/metadata/composite_metadata.csv
+processed_dataset_path: data/composite/processed/composite_dataset.pt
+checkpoint_path: outputs/models/composite_model.pt
+metrics_path: outputs/eval/composite_train_metrics.json
+dataset_report_path: outputs/eval/composite_dataset_report.json
+prompt_report_path: outputs/eval/composite_prompt_report.json
+heldout_prompt_report_path: outputs/eval/composite_heldout_prompt_report.json
+batch_size: 16
+learning_rate: 0.001
+epochs: 20
+param_loss_weight: 1.0
+hidden_size: 128
+embedding_dim: 64
+train_split: 0.8
+supported_operations:
+  - add_cube
+  - add_cylinder
+  - add_sphere
+  - add_pyramid
+  - add_wedge
+  - add_rectangular_prism
+  - translate
+  - scale

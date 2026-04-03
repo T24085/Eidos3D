@@ -1,0 +1,4 @@
+checkpoint_path: outputs/models/primitive_model.pt
+dataset_artifact_path: data/processed/primitive_dataset.pt
+output_dir: outputs/generated_stl
+render_preview: true
