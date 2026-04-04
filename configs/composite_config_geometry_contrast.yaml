@@ -1,0 +1,59 @@
+seed: 42
+count: 480
+output_dir: data/composite
+include_heldout_prompts: true
+heldout_prompt_probability: 0.18
+layout_variant_weights:
+  canonical: 0.5
+  left_shifted: 0.13
+  right_shifted: 0.13
+  front_shifted: 0.06
+  rear_shifted: 0.06
+  wide_span: 0.06
+  narrow_span: 0.06
+recipe_weights:
+  sphere_bridge: 5.0
+  side_spheres_bar: 4.0
+  tower_bridge: 4.5
+  capped_arch_posts: 4.5
+  pyramid_platform: 4.5
+  pyramid_pair: 4.0
+  stacked_tower: 0.5
+  offset_blocks: 0.5
+  arch_posts: 0.5
+  pyramid_bridge: 0.5
+  stepped_pyramid: 0.5
+  stepped_pyramid_pair: 0.5
+  stepped_pyramid_bridge: 0.5
+  dual_cylinders: 0.25
+  sphere_on_base: 0.25
+  dual_spheres_base: 0.25
+  cylinder_bridge: 0.25
+  pyramid_tower: 0.25
+  ramp_tower: 0.25
+  stepped_platform: 0.25
+  stepped_tower: 0.25
+max_operations: 7
+boolean_subtraction_reserved: true
+metadata_csv_path: data/composite/metadata/composite_metadata.csv
+processed_dataset_path: data/composite/processed/composite_dataset.pt
+checkpoint_path: outputs/models/composite_model.pt
+metrics_path: outputs/eval/composite_train_metrics.json
+dataset_report_path: outputs/eval/composite_dataset_report.json
+prompt_report_path: outputs/eval/composite_prompt_report.json
+heldout_prompt_report_path: outputs/eval/composite_heldout_prompt_report.json
+layout_report_path: outputs/eval/composite_layout_report.json
+batch_size: 16
+learning_rate: 0.001
+epochs: 20
+param_loss_weight: 1.0
+structure_loss_weight: 0.35
+structure_geometric_feature_weight: 1.0
+structure_semantic_feature_weight: 2.5
+shape_param_feature_weight: 1.0
+scale_param_feature_weight: 1.1
+transform_param_feature_weight: 1.35
+hidden_size: 128
+embedding_dim: 64
+train_split: 0.8
+train_prompt_augmentation_limit: 2

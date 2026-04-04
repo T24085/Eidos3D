@@ -18,6 +18,8 @@ class PrimitivePrediction(BaseModel):
 class CompositePrediction(BaseModel):
     prompt: str
     predicted_ops: list[str]
+    predicted_recipe_name: str | None = None
+    predicted_structure_targets: dict[str, float] | None = None
     template_sample_id: str
     template_recipe_name: str
     template_prompt: str

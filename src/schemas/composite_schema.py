@@ -22,6 +22,7 @@ class CompositeSampleMetadata(BaseModel):
     recipe_name: str
     prompt: str
     prompt_split: str = "train"
+    layout_variant: str = "canonical"
     operations: list[CompositeOperation]
     stl_path: str | None = None
     valid_mesh: bool = False

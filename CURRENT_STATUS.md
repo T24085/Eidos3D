@@ -103,18 +103,23 @@ The project now also has a real composite dataset baseline:
 - dataset report: [evaluate_composite_dataset.py](C:\Users\edchr\OneDrive\Desktop\Taylor\MachineLearningDesign\src\training\evaluate_composite_dataset.py)
 - prompt report: [evaluate_composite_prompts.py](C:\Users\edchr\OneDrive\Desktop\Taylor\MachineLearningDesign\src\training\evaluate_composite_prompts.py)
 - held-out prompt report: [evaluate_composite_heldout_prompts.py](C:\Users\edchr\OneDrive\Desktop\Taylor\MachineLearningDesign\src\training\evaluate_composite_heldout_prompts.py)
+- layout report: [evaluate_composite_layouts.py](C:\Users\edchr\OneDrive\Desktop\Taylor\MachineLearningDesign\src\training\evaluate_composite_layouts.py)
 - config: [composite_config.yaml](C:\Users\edchr\OneDrive\Desktop\Taylor\MachineLearningDesign\configs\composite_config.yaml)
+- variation config: [composite_config_variation_focus.yaml](C:\Users\edchr\OneDrive\Desktop\Taylor\MachineLearningDesign\configs\composite_config_variation_focus.yaml)
+- family-focus config: [composite_config_family_focus.yaml](C:\Users\edchr\OneDrive\Desktop\Taylor\MachineLearningDesign\configs\composite_config_family_focus.yaml)
 
 Current composite dataset:
 
-- `3,960` samples in [data/composite/metadata/composite_metadata.csv](C:\Users\edchr\OneDrive\Desktop\Taylor\MachineLearningDesign\data\composite\metadata\composite_metadata.csv)
+- `9,008` samples in [data/composite/metadata/composite_metadata.csv](C:\Users\edchr\OneDrive\Desktop\Taylor\MachineLearningDesign\data\composite\metadata\composite_metadata.csv)
 - matching STL files in [data/composite/stl](C:\Users\edchr\OneDrive\Desktop\Taylor\MachineLearningDesign\data\composite\stl)
 - processed artifact in [composite_dataset.pt](C:\Users\edchr\OneDrive\Desktop\Taylor\MachineLearningDesign\data\composite\processed\composite_dataset.pt)
 
 Current composite artifact split:
 
-- trainable examples: `3,084`
-- held-out examples: `876`
+- train prompts after augmentation: `16,278`
+- base train samples before augmentation: `5,426`
+- validation prompts: `1,386`
+- held-out prompts: `2,196`
 
 Current recipe coverage:
 
@@ -171,10 +176,13 @@ Current formulation:
 - targets:
   - fixed-length operation-token sequence
   - normalized fixed-length composite parameter vector
+  - family-specific normalized structure target vector for bridge clearance, support span, top span, and top clearance
 - training signal:
   - token sequence inputs
   - lexical prompt feature inputs
   - train-split prompt augmentation using alternate in-family prompts
+  - heavier loss weighting on composite layout fields (`x`, `y`, `z`) and scale fields (`sx`, `sy`, `sz`)
+  - auxiliary structure loss on recipe-relevant layout targets only
 - scope: additive recipes only
 - held-out prompt rows are excluded from training and validation
 
@@ -186,35 +194,80 @@ Current composite dataset report:
 - Prompt evaluation Markdown: [composite_prompt_report.md](C:\Users\edchr\OneDrive\Desktop\Taylor\MachineLearningDesign\outputs\eval\composite_prompt_report.md)
 - Held-out prompt evaluation JSON: [composite_heldout_prompt_report.json](C:\Users\edchr\OneDrive\Desktop\Taylor\MachineLearningDesign\outputs\eval\composite_heldout_prompt_report.json)
 - Held-out prompt evaluation Markdown: [composite_heldout_prompt_report.md](C:\Users\edchr\OneDrive\Desktop\Taylor\MachineLearningDesign\outputs\eval\composite_heldout_prompt_report.md)
+- Failure summary JSON: [composite_failure_summary.json](C:\Users\edchr\OneDrive\Desktop\Taylor\MachineLearningDesign\outputs\eval\composite_failure_summary.json)
+- Failure summary Markdown: [composite_failure_summary.md](C:\Users\edchr\OneDrive\Desktop\Taylor\MachineLearningDesign\outputs\eval\composite_failure_summary.md)
 
 Current composite report highlights:
 
-- sample count: `3,960`
+- sample count: `8,040`
 - valid rebuild rate: `1.0`
-- mean extent: about `42.334`
+- mean extent: about `42.6475`
+- layout variants now present in the artifact:
+  - `canonical`: `4,733`
+  - `right_shifted`: `661`
+  - `left_shifted`: `632`
+  - `rear_shifted`: `582`
+  - `front_shifted`: `575`
+  - `wide_span`: `199`
+  - `narrow_span`: `178`
 
 Current composite training result:
 
-- validation token accuracy reached `1.0`
-- validation exact sequence accuracy reached `1.0`
-- validation parameter MAE reached about `0.0427` at the best checkpoint on the normalized composite parameter target
+- validation token accuracy remains about `0.9927`
+- validation exact sequence accuracy reaches about `0.9744` on the current harder split
+- validation parameter MAE reaches about `0.0505`
+- validation structure MAE reaches about `0.0435`
 
-This is useful as a proof of pipeline correctness, but it is still likely overfit because the recipe family is synthetic and the prompt space is still fairly constrained.
+This is useful as a proof of pipeline correctness, and the new structure head improved held-out transform fidelity, but recipe-level generalization is still the main bottleneck.
 
 Current composite prompt evaluation result:
 
-- recipe match rate: `1.0`
-- exact sequence match rate: `1.0`
-- structure pass rate: `1.0`
-- evaluated canonical prompt cases: `126`
+- canonical prompts: `1311/1417`
+- held-out prompts: `2030/2196`
+- held-out recipe match rate: about `0.9244`
+- held-out structure pass rate: about `0.9408`
+
+Current composite layout evaluation result:
+
+- held-out transform MAE: about `1.8173`
+- held-out shape feature MAE: about `2.2082`
+- held-out sequence match rate: about `0.9149`
+
+Current structure-target smoke inference:
+
+- prompt: `bridge over two spheres`
+- predicted structure targets:
+  - `bridge_clearance`: `0.0`
+  - `support_span`: `25.0588`
+- output: [bridge_over_two_spheres_20260404_152625.stl](C:\Users\edchr\OneDrive\Desktop\Taylor\MachineLearningDesign\outputs\generated_composite_stl\bridge_over_two_spheres_20260404_152625.stl)
+
+Current main held-out failure pockets:
+
+- `sphere_bridge -> capped_arch_posts`
+- `sphere_bridge -> side_spheres_bar`
+- `pyramid_platform -> pyramid_pair`
+- `tower_bridge -> capped_arch_posts`
+- `stacked_tower -> offset_blocks`
+- exact sequence match rate: about `0.9437`
+- structure pass rate: about `0.9949`
+- evaluated canonical prompt cases: `1,173`
 
 Current composite held-out prompt evaluation result:
 
-- recipe match rate: about `0.9463`
-- sequence signature match rate: about `0.9463`
-- structure pass rate: about `0.9783`
-- overall pass rate: about `0.9463`
-- evaluated held-out prompt rows: `876`
+- recipe match rate: about `0.9307`
+- sequence signature match rate: about `0.9307`
+- structure pass rate: about `0.9476`
+- overall pass rate: about `0.9307`
+- evaluated held-out prompt rows: `2,001`
+
+Current composite layout evaluation result:
+
+- layout report JSON: [composite_layout_report.json](C:\Users\edchr\OneDrive\Desktop\Taylor\MachineLearningDesign\outputs\eval\composite_layout_report.json)
+- layout report Markdown: [composite_layout_report.md](C:\Users\edchr\OneDrive\Desktop\Taylor\MachineLearningDesign\outputs\eval\composite_layout_report.md)
+- canonical transform feature MAE: about `1.1149`
+- held-out transform feature MAE: about `2.0127`
+- canonical shape feature MAE: about `1.8245`
+- held-out shape feature MAE: about `2.3680`
 
 ## Composite Inference Check
 
@@ -237,10 +290,10 @@ Current composite inference strategy:
 - predict a fixed-length operation-token sequence from prompt text
 - find the best matching recipe example from the processed composite artifact
 - decode learned normalized dimensions against that recipe-family structure
-- keep explicit layout transforms anchored to the selected recipe template to preserve structure
+- preserve recipe stabilization for structural validity, but now translate stabilized layouts back onto the model's learned composite anchor instead of zeroing placement fields outright
 - validate and export the final STL
 
-This is intentionally conservative. It moves the system beyond pure template reuse without allowing free-form layout drift to break the structure.
+This is still intentionally conservative. It now gives the model real responsibility for composite placement without allowing free-form layout drift to break the structure.
 
 Recent fixes that materially improved composite output quality:
 
@@ -256,6 +309,20 @@ Recent fixes that materially improved composite output quality:
 - composite training now refreshes checkpoints correctly even when the best exact-sequence score ties, so newer artifacts replace stale checkpoints
 - composite preprocessing now expands the train split with alternate in-family prompts, growing the current train prompt count from `2,467` base examples to `7,401` prompt records
 - composite sequence training and inference now consume explicit lexical prompt features in addition to token embeddings
+- composite sequence training now weights transform and scale fields more heavily in the regression loss so layout prediction matters more than before
+- composite inference now preserves learned composite layout anchors for stable recipe families, and successful decoded runs are reported as `predicted_params_layout`
+- composite evaluation now includes a dedicated layout report so transform fidelity can be measured directly instead of inferred from recipe routing alone
+- composite generation now emits prompt-aligned spatial variants, including left/right/front/back shifts and wide/narrow span variants for paired layouts
+- composite metadata now records `layout_variant`, and the dataset report now tracks layout-variant counts
+- the repo now includes [composite_config_variation_focus.yaml](C:\Users\edchr\OneDrive\Desktop\Taylor\MachineLearningDesign\configs\composite_config_variation_focus.yaml) so future composite chunks can intentionally bias toward non-canonical layouts
+- the repo now includes [composite_config_family_focus.yaml](C:\Users\edchr\OneDrive\Desktop\Taylor\MachineLearningDesign\configs\composite_config_family_focus.yaml) so future composite chunks can intentionally overweight the families that dominate the held-out failure report
+- spatial variation wording for non-offset families now uses `positioned toward ...` instead of `shifted toward ...` to reduce cross-talk with the `offset_blocks` family
+- the prompt library now includes stronger training phrasing around ambiguous bridge/post families such as `sphere_bridge`, `cylinder_bridge`, `arch_posts`, and `stepped_pyramid_bridge`
+- the repo now includes [analyze_composite_failures.py](C:\Users\edchr\OneDrive\Desktop\Taylor\MachineLearningDesign\src\training\analyze_composite_failures.py) so held-out misses can be summarized by confusion pair and prompt cluster after each retrain
+- the latest narrow geometry-contrast pass expanded the composite dataset to `9,008` rows and the harder held-out prompt surface to `2,196` cases while keeping held-out pass rate a little above `0.924`
+- the repo now includes [composite_config_geometry_contrast.yaml](C:\Users\edchr\OneDrive\Desktop\Taylor\MachineLearningDesign\configs\composite_config_geometry_contrast.yaml) for narrow bridge/platform contrast generation with mostly canonical layouts
+- recipe-conditioned composite training was tested as an experimental path, but it regressed held-out generalization and is now disabled by default in [composite_config.yaml](C:\Users\edchr\OneDrive\Desktop\Taylor\MachineLearningDesign\configs\composite_config.yaml)
+- the current main held-out confusion clusters are `sphere_bridge -> side_spheres_bar`, `sphere_bridge -> capped_arch_posts`, `pyramid_platform -> pyramid_pair`, `capped_arch_posts -> tower_bridge`, and `tower_bridge -> stacked_tower`
 
 ## What Is Solid
 
@@ -272,12 +339,14 @@ Recent fixes that materially improved composite output quality:
 - model metrics are likely optimistic because the task is narrow and the prompt space is controlled
 - prompt semantics currently depend on both learned behavior and deterministic decoding rules
 - composite generation is additive-only and does not yet cover booleans
-- composite inference still anchors explicit layout transforms to the selected recipe template rather than freely predicting full spatial arrangement
+- composite inference still depends on recipe templates and structural stabilization even though learned layout anchors are now preserved
 - the current composite model has learned the current recipe family, but that family is still not diverse enough to claim robust generalization
 - the held-out split is still recipe-family constrained rather than a broader external prompt distribution
 - the current 21-family split remains usefully hard, but further routing changes are now showing diminishing returns
-- the latest focused router pass cleaned up canonical prompt routing for the new families, but held-out failures remain concentrated around `sphere_bridge -> capped_arch_posts`, `cylinder_bridge -> capped_arch_posts`, and `arch_posts -> capped_arch_posts`
-- the first model-facing generalization pass is now in place, but it did not materially improve the current held-out bottlenecks, which means the next gains will need better dataset realism or a less template-anchored composite decoder rather than more prompt rephrasing alone
+- the variation-focused chunk materially increased the non-canonical share of the dataset, but canonical layouts still dominate the corpus overall
+- recipe-conditioned training is available as an experiment in code, but the current default baseline does not enable it because it hurt held-out behavior
+- the remaining held-out misses are still concentrated in a smaller set of bridge/platform confusions, especially `sphere_bridge -> side_spheres_bar`, `sphere_bridge -> capped_arch_posts`, `pyramid_platform -> pyramid_pair`, and the nearby capped/tower variants
+- the current dominant bridge-family structure error is still `bridge does not clear the spheres`, which means the next gains will likely come from stronger learned vertical-layout cues in the model itself rather than more prompt balancing or decode rules alone
 
 ## Recommended Next Steps
 
@@ -287,7 +356,7 @@ Priority order:
 2. Grow the primitive dataset further in adjective-focused and balanced chunks.
 3. Keep using the contrast evaluator after retraining to catch prompt regressions early.
 4. Add more prompt templates and synonym coverage without exploding ambiguity.
-5. Stop the routing cycle here and shift effort into dataset realism and learned layout/parameter responsibility.
-6. Add a stricter composite evaluation track that measures family generalization without immediately patching router rules after each miss.
-7. Relax the transform anchor gradually so learned layout prediction can take over where it is stable.
-8. Only after that, consider controlled boolean subtraction support.
+5. Keep the new layout report in the training loop so future composite changes are measured on placement fidelity, not only recipe accuracy.
+6. Use the failure summary after each retrain so the next dataset pass targets the actual remaining bridge/platform confusion clusters.
+7. Continue growing the composite corpus with variation-focused chunks, but keep tuning phrasing and family balance instead of only increasing raw count.
+8. Only after those clusters are smaller, consider relaxing the transform anchor further or adding controlled boolean subtraction support.

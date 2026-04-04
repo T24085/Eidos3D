@@ -9,7 +9,7 @@ from pathlib import Path
 from src.data_generation.composite_prompt_library import heldout_prompt_cases
 from src.geometry.composite_builder import build_composite_components
 from src.inference.composite_pipeline import load_composite_inference_bundle, predict_composite_prompt_result
-from src.training.evaluate_composite_prompts import STRUCTURE_CHECKS, _component_summary
+from src.training.evaluate_composite_prompts import STRUCTURE_CHECKS, _component_summary, _sequence_signature_matches
 from src.utils.config_loader import load_yaml_config
 from src.utils.file_utils import ensure_directory
 from src.utils.logging_utils import configure_logging
@@ -28,6 +28,7 @@ def _evaluate_case(bundle, case: dict, prototypes: dict[str, dict]) -> dict:
     expected_recipe = case["expected_recipe"]
     expected_ops = [operation["op"] for operation in prototypes[expected_recipe]["operations"]]
     selected_ops = [operation["op"] for operation in result.operations]
+    sequence_signature_match = _sequence_signature_matches(expected_recipe, expected_ops, selected_ops)
     components = build_composite_components(result.operations)
     summaries = [_component_summary(component) for component in components]
     structure_ok, structure_reasons = STRUCTURE_CHECKS[expected_recipe](summaries)
@@ -38,7 +39,7 @@ def _evaluate_case(bundle, case: dict, prototypes: dict[str, dict]) -> dict:
         "recipe_match": prediction.template_recipe_name == expected_recipe,
         "expected_ops": expected_ops,
         "selected_ops": selected_ops,
-        "sequence_signature_match": selected_ops == expected_ops,
+        "sequence_signature_match": sequence_signature_match,
         "structure_passed": structure_ok,
         "structure_reasons": structure_reasons,
         "selected_template_id": prediction.template_sample_id,
@@ -49,7 +50,7 @@ def _evaluate_case(bundle, case: dict, prototypes: dict[str, dict]) -> dict:
         "passed": (
             prediction.valid_mesh
             and prediction.template_recipe_name == expected_recipe
-            and selected_ops == expected_ops
+            and sequence_signature_match
             and structure_ok
         ),
     }

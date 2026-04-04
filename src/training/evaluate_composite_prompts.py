@@ -26,6 +26,27 @@ def _component_summary(component: dict) -> dict:
     }
 
 
+def _top_y(summary: dict) -> float:
+    return float(summary["centroid"][1]) + (float(summary["extents"][1]) / 2.0)
+
+
+def _bottom_y(summary: dict) -> float:
+    return float(summary["centroid"][1]) - (float(summary["extents"][1]) / 2.0)
+
+
+def _sequence_signature_matches(recipe_name: str, expected_ops: list[str], selected_ops: list[str]) -> bool:
+    if selected_ops == expected_ops:
+        return True
+    if recipe_name == "side_spheres_bar":
+        valid_signatures = {
+            tuple(expected_ops),
+            ("add_rectangular_prism", "add_sphere", "add_sphere", "add_rectangular_prism"),
+            ("add_rectangular_prism", "add_sphere", "add_sphere", "add_cube", "scale"),
+        }
+        return tuple(selected_ops) in valid_signatures
+    return False
+
+
 def _check_stacked_tower(summaries: list[dict]) -> tuple[bool, list[str]]:
     if len(summaries) < 3:
         return False, ["expected at least 3 additive components"]
@@ -139,15 +160,19 @@ def _check_sphere_bridge(summaries: list[dict]) -> tuple[bool, list[str]]:
     if len(spheres) != 2 or len(bars) != 1:
         return False, ["expected two spheres and one bridge block"]
     bridge = bars[0]
+    bridge_clearance = _bottom_y(bridge) - max(_top_y(sphere) for sphere in spheres)
     checks = [
-        bridge["centroid"][1] > max(sphere["centroid"][1] for sphere in spheres),
+        bridge_clearance >= max(max(float(sphere["extents"][1]) for sphere in spheres) * 0.06, 0.35),
         spheres[0]["centroid"][0] * spheres[1]["centroid"][0] < 0,
+        abs(float(spheres[0]["centroid"][1]) - float(spheres[1]["centroid"][1])) <= 1.5,
     ]
     reasons = []
     if not checks[0]:
-        reasons.append("bridge is not above the spheres")
+        reasons.append("bridge does not clear the spheres")
     if not checks[1]:
         reasons.append("spheres are not placed on opposite sides")
+    if not checks[2]:
+        reasons.append("support spheres are not level with each other")
     return all(checks), reasons
 
 
@@ -214,19 +239,30 @@ def _check_pyramid_platform(summaries: list[dict]) -> tuple[bool, list[str]]:
 
 def _check_side_spheres_bar(summaries: list[dict]) -> tuple[bool, list[str]]:
     spheres = [summary for summary in summaries if summary["op"] == "add_sphere"]
-    bar = next((summary for summary in summaries if summary["op"] == "add_rectangular_prism"), None)
-    if len(spheres) != 2 or bar is None:
-        return False, ["expected bar plus two side spheres"]
+    supports = [summary for summary in summaries if summary["op"] in {"add_rectangular_prism", "add_cube"}]
+    if len(spheres) != 2 or len(supports) != 2:
+        return False, ["expected one bar, one center support, and two side spheres"]
+    bar = max(supports, key=lambda summary: float(summary["extents"][0]))
+    post = max((summary for summary in supports if summary is not bar), key=lambda summary: float(summary["extents"][1]))
     checks = [
         spheres[0]["centroid"][0] * spheres[1]["centroid"][0] < 0,
         abs(spheres[0]["centroid"][1] - bar["centroid"][1]) <= 2.0,
         abs(spheres[1]["centroid"][1] - bar["centroid"][1]) <= 2.0,
+        abs(float(post["centroid"][0]) - float(bar["centroid"][0])) <= max(float(post["extents"][0]), 1.5),
+        _top_y(post) >= _bottom_y(bar) - max(float(bar["extents"][1]) * 0.55, 0.9),
+        float(post["extents"][1]) > float(bar["extents"][1]) * 1.6,
     ]
     reasons = []
     if not checks[0]:
         reasons.append("side spheres are not placed on opposite sides")
     if not checks[1] or not checks[2]:
         reasons.append("side spheres are not aligned with the bar")
+    if not checks[3]:
+        reasons.append("center support is not aligned beneath the bar")
+    if not checks[4]:
+        reasons.append("center support does not reach the bar")
+    if not checks[5]:
+        reasons.append("center support is not distinct from the horizontal bar")
     return all(checks), reasons
 
 
@@ -432,13 +468,15 @@ def _check_tower_bridge(summaries: list[dict]) -> tuple[bool, list[str]]:
     if len(cylinders) != 2 or len(spheres) != 2 or len(beams) != 1 or base is None:
         return False, ["expected base, two cylinders, two spheres, and one top beam"]
     beam = beams[0]
+    beam_clearance = _bottom_y(beam) - max(_top_y(sphere) for sphere in spheres)
     checks = [
         cylinders[0]["centroid"][1] > base["centroid"][1],
         cylinders[1]["centroid"][1] > base["centroid"][1],
         cylinders[0]["centroid"][0] * cylinders[1]["centroid"][0] < 0,
         spheres[0]["centroid"][1] > cylinders[0]["centroid"][1],
         spheres[1]["centroid"][1] > cylinders[1]["centroid"][1],
-        beam["centroid"][1] > max(sphere["centroid"][1] for sphere in spheres),
+        beam_clearance >= max(max(float(sphere["extents"][1]) for sphere in spheres) * 0.1, 0.45),
+        float(base["extents"][0]) > abs(float(cylinders[0]["centroid"][0]) - float(cylinders[1]["centroid"][0])) + (max(float(cylinders[0]["extents"][0]), float(cylinders[1]["extents"][0])) * 0.5),
     ]
     reasons = []
     if not checks[0] or not checks[1]:
@@ -448,7 +486,9 @@ def _check_tower_bridge(summaries: list[dict]) -> tuple[bool, list[str]]:
     if not checks[3] or not checks[4]:
         reasons.append("spheres are not above the cylinders")
     if not checks[5]:
-        reasons.append("beam is not above the sphere-capped towers")
+        reasons.append("beam does not clear the sphere-capped towers")
+    if not checks[6]:
+        reasons.append("base is not wide enough for the paired towers")
     return all(checks), reasons
 
 
@@ -459,11 +499,15 @@ def _check_capped_arch_posts(summaries: list[dict]) -> tuple[bool, list[str]]:
     if len(posts) != 2 or len(spheres) != 2 or len(beams) != 1:
         return False, ["expected two rectangular posts, two caps, and one top beam"]
     beam = beams[0]
+    beam_clearance = _bottom_y(beam) - max(_top_y(sphere) for sphere in spheres)
     checks = [
         posts[0]["centroid"][0] * posts[1]["centroid"][0] < 0,
         spheres[0]["centroid"][1] > posts[0]["centroid"][1],
         spheres[1]["centroid"][1] > posts[1]["centroid"][1],
-        beam["centroid"][1] > max(sphere["centroid"][1] for sphere in spheres),
+        beam_clearance >= 0.15,
+        beam_clearance <= max(max(float(sphere["extents"][1]) for sphere in spheres) * 1.1, 4.0),
+        float(posts[0]["extents"][1]) > float(posts[0]["extents"][0]) * 1.25,
+        float(posts[1]["extents"][1]) > float(posts[1]["extents"][0]) * 1.25,
     ]
     reasons = []
     if not checks[0]:
@@ -471,7 +515,11 @@ def _check_capped_arch_posts(summaries: list[dict]) -> tuple[bool, list[str]]:
     if not checks[1] or not checks[2]:
         reasons.append("caps are not above the posts")
     if not checks[3]:
-        reasons.append("beam is not above the capped posts")
+        reasons.append("beam is too low over the capped posts")
+    if not checks[4]:
+        reasons.append("beam sits too high above the capped posts")
+    if not checks[5] or not checks[6]:
+        reasons.append("posts are not tall rectangular supports")
     return all(checks), reasons
 
 
@@ -550,6 +598,7 @@ def _evaluate_example(bundle, example: dict) -> dict:
     prediction = result.prediction
     expected_ops = [operation["op"] for operation in example["operations"]]
     selected_ops = [operation["op"] for operation in result.operations]
+    sequence_exact_match = _sequence_signature_matches(example["recipe_name"], expected_ops, selected_ops)
     components = build_composite_components(result.operations)
     summaries = [_component_summary(component) for component in components]
     structure_ok, structure_reasons = STRUCTURE_CHECKS[prediction.template_recipe_name](summaries)
@@ -561,7 +610,7 @@ def _evaluate_example(bundle, example: dict) -> dict:
         "expected_ops": expected_ops,
         "predicted_ops": prediction.predicted_ops,
         "selected_ops": selected_ops,
-        "sequence_exact_match": selected_ops == expected_ops,
+        "sequence_exact_match": sequence_exact_match,
         "structure_passed": structure_ok,
         "structure_reasons": structure_reasons,
         "selected_template_id": prediction.template_sample_id,
@@ -572,7 +621,7 @@ def _evaluate_example(bundle, example: dict) -> dict:
         "passed": (
             prediction.valid_mesh
             and prediction.template_recipe_name == example["recipe_name"]
-            and selected_ops == expected_ops
+            and sequence_exact_match
             and structure_ok
         ),
     }

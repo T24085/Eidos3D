@@ -12,12 +12,22 @@ metrics_path: outputs/eval/composite_train_metrics.json
 dataset_report_path: outputs/eval/composite_dataset_report.json
 prompt_report_path: outputs/eval/composite_prompt_report.json
 heldout_prompt_report_path: outputs/eval/composite_heldout_prompt_report.json
+layout_report_path: outputs/eval/composite_layout_report.json
 batch_size: 16
 learning_rate: 0.001
 epochs: 20
 param_loss_weight: 1.0
+structure_loss_weight: 0.35
+structure_geometric_feature_weight: 1.0
+structure_semantic_feature_weight: 2.5
+shape_param_feature_weight: 1.0
+scale_param_feature_weight: 1.1
+transform_param_feature_weight: 1.35
+enable_recipe_conditioning: false
+recipe_loss_weight: 0.1
 hidden_size: 128
 embedding_dim: 64
+recipe_embedding_dim: 8
 train_split: 0.8
 train_prompt_augmentation_limit: 2
 supported_operations:

@@ -1,0 +1,34 @@
+seed: 42
+count: 240
+output_dir: data/composite
+include_heldout_prompts: true
+heldout_prompt_probability: 0.3
+layout_variant_weights:
+  canonical: 0.08
+  left_shifted: 0.2
+  right_shifted: 0.2
+  front_shifted: 0.16
+  rear_shifted: 0.16
+  wide_span: 0.1
+  narrow_span: 0.1
+max_operations: 7
+boolean_subtraction_reserved: true
+metadata_csv_path: data/composite/metadata/composite_metadata.csv
+processed_dataset_path: data/composite/processed/composite_dataset.pt
+checkpoint_path: outputs/models/composite_model.pt
+metrics_path: outputs/eval/composite_train_metrics.json
+dataset_report_path: outputs/eval/composite_dataset_report.json
+prompt_report_path: outputs/eval/composite_prompt_report.json
+heldout_prompt_report_path: outputs/eval/composite_heldout_prompt_report.json
+layout_report_path: outputs/eval/composite_layout_report.json
+batch_size: 16
+learning_rate: 0.001
+epochs: 20
+param_loss_weight: 1.0
+shape_param_feature_weight: 1.0
+scale_param_feature_weight: 1.1
+transform_param_feature_weight: 1.35
+hidden_size: 128
+embedding_dim: 64
+train_split: 0.8
+train_prompt_augmentation_limit: 2

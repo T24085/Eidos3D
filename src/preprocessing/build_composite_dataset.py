@@ -17,6 +17,11 @@ from src.preprocessing.composite_param_codec import (
     build_composite_param_stats,
     encode_composite_operations,
 )
+from src.preprocessing.composite_structure_codec import (
+    COMPOSITE_STRUCTURE_FEATURE_ORDER,
+    build_composite_structure_stats,
+    encode_composite_structure_targets,
+)
 from src.preprocessing.split_data import split_indices
 from src.preprocessing.text_encoder import VocabularyEncoder
 from src.utils.config_loader import load_yaml_config
@@ -69,6 +74,7 @@ def build_composite_dataset(
     prompts = frame["prompt"].astype(str).tolist()
     operations_per_sample = [_parse_operations(value) for value in frame["operations"].tolist()]
     recipe_names = frame["recipe_name"].astype(str).tolist()
+    layout_variants = frame["layout_variant"].astype(str).tolist() if "layout_variant" in frame.columns else ["canonical"] * len(frame)
     if "prompt_split" in frame.columns:
         prompt_splits = [str(value) for value in frame["prompt_split"].tolist()]
     else:
@@ -114,6 +120,8 @@ def build_composite_dataset(
     param_stats = build_composite_param_stats(operations_per_sample, max_ops=max_ops)
     normalized_param_vectors: list[list[float]] = []
     param_masks: list[list[int]] = []
+    normalized_structure_vectors: list[list[float]] = []
+    structure_masks: list[list[int]] = []
     for operations in operations_per_sample:
         normalized_vector, mask = encode_composite_operations(
             operations,
@@ -123,6 +131,16 @@ def build_composite_dataset(
         )
         normalized_param_vectors.append(normalized_vector)
         param_masks.append(mask)
+    structure_stats = build_composite_structure_stats(recipe_names, operations_per_sample)
+    for recipe_name, operations in zip(recipe_names, operations_per_sample, strict=True):
+        structure_vector, structure_mask = encode_composite_structure_targets(
+            recipe_name,
+            operations,
+            stats=structure_stats,
+            normalize=True,
+        )
+        normalized_structure_vectors.append(structure_vector)
+        structure_masks.append(structure_mask)
 
     recipe_vocab = {name: index for index, name in enumerate(sorted(set(recipe_names)))}
     recipe_indices = np.asarray([recipe_vocab[name] for name in recipe_names], dtype=np.int64)
@@ -136,6 +154,8 @@ def build_composite_dataset(
     augmented_train_op_sequences: list[list[int]] = np.asarray(op_sequences, dtype=np.int64)[train_indices].tolist()
     augmented_train_param_vectors: list[list[float]] = np.asarray(normalized_param_vectors, dtype=np.float32)[train_indices].tolist()
     augmented_train_param_masks: list[list[float]] = np.asarray(param_masks, dtype=np.float32)[train_indices].tolist()
+    augmented_train_structure_vectors: list[list[float]] = np.asarray(normalized_structure_vectors, dtype=np.float32)[train_indices].tolist()
+    augmented_train_structure_masks: list[list[float]] = np.asarray(structure_masks, dtype=np.float32)[train_indices].tolist()
     augmented_train_recipe_indices: list[int] = recipe_indices[train_indices].tolist()
     augmented_train_prompts_output: list[str] = [prompts[i] for i in train_indices]
 
@@ -150,6 +170,8 @@ def build_composite_dataset(
             augmented_train_op_sequences.append(op_sequences[index])
             augmented_train_param_vectors.append(normalized_param_vectors[index])
             augmented_train_param_masks.append(param_masks[index])
+            augmented_train_structure_vectors.append(normalized_structure_vectors[index])
+            augmented_train_structure_masks.append(structure_masks[index])
             augmented_train_recipe_indices.append(int(recipe_indices[index]))
             augmented_train_prompts_output.append(alternate_prompt)
 
@@ -160,6 +182,8 @@ def build_composite_dataset(
             "op_sequences": augmented_train_op_sequences,
             "param_vectors": augmented_train_param_vectors,
             "param_masks": augmented_train_param_masks,
+            "structure_vectors": augmented_train_structure_vectors,
+            "structure_masks": augmented_train_structure_masks,
             "recipe_indices": augmented_train_recipe_indices,
             "prompts": augmented_train_prompts_output,
             "base_sample_count": len(train_indices),
@@ -170,6 +194,8 @@ def build_composite_dataset(
             "op_sequences": np.asarray(op_sequences, dtype=np.int64)[val_indices].tolist(),
             "param_vectors": np.asarray(normalized_param_vectors, dtype=np.float32)[val_indices].tolist(),
             "param_masks": np.asarray(param_masks, dtype=np.float32)[val_indices].tolist(),
+            "structure_vectors": np.asarray(normalized_structure_vectors, dtype=np.float32)[val_indices].tolist(),
+            "structure_masks": np.asarray(structure_masks, dtype=np.float32)[val_indices].tolist(),
             "recipe_indices": recipe_indices[val_indices].tolist(),
             "prompts": [prompts[i] for i in val_indices],
         },
@@ -179,6 +205,8 @@ def build_composite_dataset(
             "op_sequences": np.asarray(op_sequences, dtype=np.int64)[heldout_indices].tolist(),
             "param_vectors": np.asarray(normalized_param_vectors, dtype=np.float32)[heldout_indices].tolist(),
             "param_masks": np.asarray(param_masks, dtype=np.float32)[heldout_indices].tolist(),
+            "structure_vectors": np.asarray(normalized_structure_vectors, dtype=np.float32)[heldout_indices].tolist(),
+            "structure_masks": np.asarray(structure_masks, dtype=np.float32)[heldout_indices].tolist(),
             "recipe_indices": recipe_indices[heldout_indices].tolist(),
             "prompts": [prompts[i] for i in heldout_indices],
         },
@@ -188,6 +216,8 @@ def build_composite_dataset(
         "recipe_vocab": recipe_vocab,
         "composite_param_feature_order": COMPOSITE_PARAM_FEATURE_ORDER,
         "composite_param_stats": param_stats,
+        "composite_structure_feature_order": COMPOSITE_STRUCTURE_FEATURE_ORDER,
+        "composite_structure_stats": structure_stats,
         "max_prompt_length": max_prompt_length,
         "max_ops": max_ops,
         "train_prompt_augmentation_limit": train_prompt_augmentation_limit,
@@ -198,10 +228,13 @@ def build_composite_dataset(
                 "prompt": prompts[index],
                 "recipe_name": recipe_names[index],
                 "prompt_split": prompt_splits[index],
+                "layout_variant": layout_variants[index],
                 "operations": operations_per_sample[index],
                 "op_sequence": op_sequences[index],
                 "param_vector": normalized_param_vectors[index],
                 "param_mask": param_masks[index],
+                "structure_vector": normalized_structure_vectors[index],
+                "structure_mask": structure_masks[index],
             }
             for index in trainable_indices
         ],
@@ -211,10 +244,13 @@ def build_composite_dataset(
                 "prompt": prompts[index],
                 "recipe_name": recipe_names[index],
                 "prompt_split": prompt_splits[index],
+                "layout_variant": layout_variants[index],
                 "operations": operations_per_sample[index],
                 "op_sequence": op_sequences[index],
                 "param_vector": normalized_param_vectors[index],
                 "param_mask": param_masks[index],
+                "structure_vector": normalized_structure_vectors[index],
+                "structure_mask": structure_masks[index],
             }
             for index in heldout_indices
         ],

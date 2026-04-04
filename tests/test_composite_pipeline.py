@@ -3,7 +3,12 @@ from __future__ import annotations
 from src.data_generation.generate_composite_shapes import generate_composite_examples
 from src.geometry.composite_builder import build_composite_components, build_composite_mesh
 from src.geometry.mesh_validator import validate_mesh
-from src.inference.composite_pipeline import _rule_recipe_candidates, _stabilize_recipe_operations, CompositeInferenceBundle
+from src.inference.composite_pipeline import (
+    _apply_predicted_layout_anchor,
+    _rule_recipe_candidates,
+    _stabilize_recipe_operations,
+    CompositeInferenceBundle,
+)
 from src.preprocessing.text_encoder import VocabularyEncoder
 from src.training.evaluate_composite_prompts import STRUCTURE_CHECKS
 
@@ -98,12 +103,15 @@ def test_rule_recipe_candidates_disambiguate_bridge_and_bar():
         model=None,
         encoder=encoder,
         op_id_to_name={},
+        recipe_id_to_name={},
         max_prompt_length=12,
         max_ops=5,
         examples=[],
         heldout_examples=[],
         composite_param_feature_order=None,
         composite_param_stats=None,
+        composite_structure_feature_order=None,
+        composite_structure_stats=None,
     )
 
     assert "sphere_bridge" in _rule_recipe_candidates(bundle, "horizontal block bridge supported by two balls")
@@ -186,9 +194,42 @@ def test_stabilize_recipe_operations_preserves_composite_structure():
         {"op": "add_cube", "params": {"width": 14.0}, "transform": {"x": 0.0, "y": 10.0, "z": 0.0}},
         {"op": "scale", "params": {"sx": 2.0, "sy": 0.3, "sz": 0.6}, "transform": {"x": 0.0, "y": 0.0, "z": 0.0}},
     ]
+    side_bar_ops = [
+        {"op": "add_rectangular_prism", "params": {"width": 18.0, "height": 3.0, "depth": 5.0}, "transform": {"x": 2.0, "y": 16.0, "z": 4.0}},
+        {"op": "add_sphere", "params": {"radius": 4.0}, "transform": {"x": -8.0, "y": 12.0, "z": 4.0}},
+        {"op": "add_sphere", "params": {"radius": 4.0}, "transform": {"x": 11.0, "y": 11.5, "z": 4.0}},
+        {"op": "add_rectangular_prism", "params": {"width": 4.5, "height": 15.0, "depth": 4.5}, "transform": {"x": -3.0, "y": 7.0, "z": 4.0}},
+    ]
+    legacy_side_bar_ops = [
+        {"op": "add_rectangular_prism", "params": {"width": 5.0, "height": 14.0, "depth": 5.0}, "transform": {"x": -2.0, "y": 6.5, "z": 2.0}},
+        {"op": "add_sphere", "params": {"radius": 4.0}, "transform": {"x": -7.0, "y": 9.0, "z": 2.0}},
+        {"op": "add_sphere", "params": {"radius": 4.0}, "transform": {"x": 8.0, "y": 10.0, "z": 2.0}},
+        {"op": "add_cube", "params": {"width": 12.0}, "transform": {"x": 1.0, "y": 10.0, "z": 2.0}},
+        {"op": "scale", "params": {"sx": 2.1, "sy": 0.24, "sz": 0.5}, "transform": {"x": 0.0, "y": 0.0, "z": 0.0}},
+    ]
+    stepped_pair_ops = [
+        {"op": "add_rectangular_prism", "params": {"width": 40.0, "height": 6.0, "depth": 24.0}, "transform": {"x": 0.0, "y": 0.0, "z": 0.0}},
+        {"op": "add_rectangular_prism", "params": {"width": 28.0, "height": 6.0, "depth": 18.0}, "transform": {"x": 1.0, "y": 3.0, "z": 0.0}},
+        {"op": "add_rectangular_prism", "params": {"width": 20.0, "height": 5.0, "depth": 12.0}, "transform": {"x": -1.0, "y": 8.0, "z": 0.0}},
+        {"op": "add_pyramid", "params": {"width": 8.0, "depth": 8.0, "height": 10.0}, "transform": {"x": -2.0, "y": 12.0, "z": 0.0}},
+        {"op": "add_pyramid", "params": {"width": 8.0, "depth": 8.0, "height": 10.0}, "transform": {"x": 2.0, "y": 12.0, "z": 0.0}},
+    ]
+    stepped_bridge_ops = [
+        {"op": "add_rectangular_prism", "params": {"width": 40.0, "height": 6.0, "depth": 24.0}, "transform": {"x": 0.0, "y": 0.0, "z": 0.0}},
+        {"op": "add_rectangular_prism", "params": {"width": 28.0, "height": 6.0, "depth": 18.0}, "transform": {"x": 1.0, "y": 3.0, "z": 0.0}},
+        {"op": "add_rectangular_prism", "params": {"width": 20.0, "height": 5.0, "depth": 12.0}, "transform": {"x": -1.0, "y": 8.0, "z": 0.0}},
+        {"op": "add_pyramid", "params": {"width": 8.0, "depth": 8.0, "height": 10.0}, "transform": {"x": -2.0, "y": 12.0, "z": 0.0}},
+        {"op": "add_pyramid", "params": {"width": 8.0, "depth": 8.0, "height": 10.0}, "transform": {"x": 2.0, "y": 12.0, "z": 0.0}},
+        {"op": "add_cube", "params": {"width": 12.0}, "transform": {"x": 0.0, "y": 14.0, "z": 0.0}},
+        {"op": "scale", "params": {"sx": 2.2, "sy": 0.35, "sz": 0.7}, "transform": {"x": 0.0, "y": 0.0, "z": 0.0}},
+    ]
 
     stabilized_base = _stabilize_recipe_operations("sphere_on_base", sphere_on_base_ops)
     stabilized_bridge = _stabilize_recipe_operations("sphere_bridge", bridge_ops)
+    stabilized_side_bar = _stabilize_recipe_operations("side_spheres_bar", side_bar_ops)
+    stabilized_legacy_side_bar = _stabilize_recipe_operations("side_spheres_bar", legacy_side_bar_ops)
+    stabilized_stepped_pair = _stabilize_recipe_operations("stepped_pyramid_pair", stepped_pair_ops)
+    stabilized_stepped_bridge = _stabilize_recipe_operations("stepped_pyramid_bridge", stepped_bridge_ops)
 
     def summarize(operations: list[dict]) -> list[dict]:
         return [
@@ -203,6 +244,44 @@ def test_stabilize_recipe_operations_preserves_composite_structure():
 
     base_ok, _ = STRUCTURE_CHECKS["sphere_on_base"](summarize(stabilized_base))
     bridge_ok, _ = STRUCTURE_CHECKS["sphere_bridge"](summarize(stabilized_bridge))
+    side_bar_ok, _ = STRUCTURE_CHECKS["side_spheres_bar"](summarize(stabilized_side_bar))
+    legacy_side_bar_ok, _ = STRUCTURE_CHECKS["side_spheres_bar"](summarize(stabilized_legacy_side_bar))
+    stepped_pair_ok, _ = STRUCTURE_CHECKS["stepped_pyramid_pair"](summarize(stabilized_stepped_pair))
+    stepped_bridge_ok, _ = STRUCTURE_CHECKS["stepped_pyramid_bridge"](summarize(stabilized_stepped_bridge))
 
     assert base_ok
     assert bridge_ok
+    assert side_bar_ok
+    assert legacy_side_bar_ok
+    assert stepped_pair_ok
+    assert stepped_bridge_ok
+
+
+def test_apply_predicted_layout_anchor_preserves_structure_and_anchor_shift():
+    predicted_bridge = [
+        {"op": "add_sphere", "params": {"radius": 7.0}, "transform": {"x": -12.0, "y": 9.0, "z": 5.0}},
+        {"op": "add_sphere", "params": {"radius": 7.5}, "transform": {"x": 14.0, "y": 10.0, "z": 5.0}},
+        {"op": "add_cube", "params": {"width": 14.0}, "transform": {"x": 2.0, "y": 20.0, "z": 5.0}},
+        {"op": "scale", "params": {"sx": 2.0, "sy": 0.3, "sz": 0.6}, "transform": {"x": 0.0, "y": 0.0, "z": 0.0}},
+    ]
+
+    stabilized_bridge = _stabilize_recipe_operations("sphere_bridge", predicted_bridge)
+    anchored_bridge = _apply_predicted_layout_anchor("sphere_bridge", predicted_bridge, stabilized_bridge)
+
+    def summarize(operations: list[dict]) -> list[dict]:
+        return [
+            {
+                "op": component["op"],
+                "centroid": [round(float(value), 4) for value in component["mesh"].centroid.tolist()],
+                "extents": [round(float(value), 4) for value in component["mesh"].bounding_box.extents.tolist()],
+                "bounds": [[round(float(value), 4) for value in row] for row in component["mesh"].bounds.tolist()],
+            }
+            for component in build_composite_components(operations)
+        ]
+
+    anchored_ok, _ = STRUCTURE_CHECKS["sphere_bridge"](summarize(anchored_bridge))
+    anchored_positions = [operation["transform"] for operation in anchored_bridge if operation["op"].startswith("add_")]
+
+    assert anchored_ok
+    assert round(sum(position["z"] for position in anchored_positions) / len(anchored_positions), 3) == 5.0
+    assert round(min(position["y"] for position in anchored_positions), 3) == 9.0

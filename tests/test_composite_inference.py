@@ -9,6 +9,11 @@ from src.preprocessing.composite_param_codec import (
     build_composite_param_stats,
     encode_composite_operations,
 )
+from src.preprocessing.composite_structure_codec import (
+    COMPOSITE_STRUCTURE_FEATURE_ORDER,
+    build_composite_structure_stats,
+    encode_composite_structure_targets,
+)
 from src.preprocessing.text_encoder import VocabularyEncoder
 
 
@@ -22,19 +27,29 @@ def test_composite_prompt_inference_exports_stl(tmp_path):
         {"op": "add_sphere", "params": {"radius": 5.0}, "transform": {"x": 0.0, "y": 19.0, "z": 0.0}},
     ]
     param_stats = build_composite_param_stats([operations], max_ops=4)
+    structure_stats = build_composite_structure_stats(["stacked_tower"], [operations])
     param_vector, param_mask = encode_composite_operations(
         operations,
         max_ops=4,
         stats=param_stats,
         normalize=True,
     )
+    structure_vector, structure_mask = encode_composite_structure_targets(
+        "stacked_tower",
+        operations,
+        stats=structure_stats,
+        normalize=True,
+    )
     artifact = {
         "text_vocab": encoder.to_dict(),
         "op_vocab": op_vocab,
+        "recipe_vocab": {"stacked_tower": 0},
         "max_prompt_length": 10,
         "max_ops": 4,
         "composite_param_feature_order": COMPOSITE_PARAM_FEATURE_ORDER,
         "composite_param_stats": param_stats,
+        "composite_structure_feature_order": COMPOSITE_STRUCTURE_FEATURE_ORDER,
+        "composite_structure_stats": structure_stats,
         "examples": [
             {
                 "id": "composite_000001",
@@ -44,6 +59,8 @@ def test_composite_prompt_inference_exports_stl(tmp_path):
                 "op_sequence": [1, 2, 3, 4],
                 "param_vector": param_vector,
                 "param_mask": param_mask,
+                "structure_vector": structure_vector,
+                "structure_mask": structure_mask,
             }
         ],
     }
@@ -57,6 +74,8 @@ def test_composite_prompt_inference_exports_stl(tmp_path):
         param_dim=len(COMPOSITE_PARAM_FEATURE_ORDER),
         embedding_dim=8,
         hidden_size=16,
+        recipe_vocab_size=1,
+        structure_dim=len(COMPOSITE_STRUCTURE_FEATURE_ORDER),
     )
     with torch.no_grad():
         for parameter in model.parameters():
@@ -64,6 +83,8 @@ def test_composite_prompt_inference_exports_stl(tmp_path):
         for step, op_name in enumerate(["add_cube", "scale", "add_cylinder", "add_sphere"]):
             model.sequence_head.bias[step * len(op_vocab) + op_vocab[op_name]] = 10.0
         model.param_head.bias.copy_(torch.tensor(param_vector, dtype=torch.float32))
+        model.recipe_head.bias[0] = 10.0
+        model.structure_head.bias.copy_(torch.tensor(structure_vector, dtype=torch.float32))
 
     checkpoint_path = tmp_path / "composite_model.pt"
     torch.save(
@@ -76,6 +97,9 @@ def test_composite_prompt_inference_exports_stl(tmp_path):
                 "param_dim": len(COMPOSITE_PARAM_FEATURE_ORDER),
                 "embedding_dim": 8,
                 "hidden_size": 16,
+                "recipe_vocab_size": 1,
+                "recipe_embedding_dim": 16,
+                "structure_dim": len(COMPOSITE_STRUCTURE_FEATURE_ORDER),
             },
         },
         checkpoint_path,
@@ -89,9 +113,11 @@ def test_composite_prompt_inference_exports_stl(tmp_path):
         render_preview=False,
     )
     assert prediction.template_recipe_name == "stacked_tower"
+    assert prediction.predicted_recipe_name == "stacked_tower"
+    assert prediction.predicted_structure_targets == {}
     assert prediction.template_sample_id == "composite_000001"
     assert prediction.valid_mesh
-    assert prediction.reconstruction_mode == "predicted_params"
+    assert prediction.reconstruction_mode == "predicted_params_layout"
     assert not prediction.used_template_fallback
     assert len(prediction.predicted_ops) == 4
     assert len(list((tmp_path / "generated").glob("*.stl"))) == 1

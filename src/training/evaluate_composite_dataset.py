@@ -30,6 +30,7 @@ def evaluate_composite_dataset(metadata_csv_path: str | Path, output_json_path: 
     logger = configure_logging("outputs/logs/evaluate_composite_dataset.log")
     frame = pd.read_csv(metadata_csv_path)
     recipe_counts = Counter(frame["recipe_name"].astype(str).tolist())
+    layout_variant_counts = Counter(frame["layout_variant"].astype(str).tolist()) if "layout_variant" in frame.columns else Counter()
     op_counts: Counter[str] = Counter()
     valid_rebuilds = 0
     extents: list[float] = []
@@ -47,6 +48,7 @@ def evaluate_composite_dataset(metadata_csv_path: str | Path, output_json_path: 
     report = {
         "sample_count": int(len(frame)),
         "recipe_counts": dict(recipe_counts),
+        "layout_variant_counts": dict(layout_variant_counts),
         "operation_counts": dict(op_counts),
         "valid_rebuild_rate": valid_rebuilds / max(len(frame), 1),
         "max_extent": max(extents) if extents else 0.0,
@@ -70,6 +72,9 @@ def evaluate_composite_dataset(metadata_csv_path: str | Path, output_json_path: 
                 "",
                 "## Recipe Counts",
                 *[f"- {name}: {count}" for name, count in sorted(report["recipe_counts"].items())],
+                "",
+                "## Layout Variant Counts",
+                *[f"- {name}: {count}" for name, count in sorted(report["layout_variant_counts"].items())],
                 "",
                 "## Operation Counts",
                 *[f"- {name}: {count}" for name, count in sorted(report["operation_counts"].items())],

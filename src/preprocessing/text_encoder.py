@@ -30,6 +30,21 @@ LEXICAL_FEATURE_TOKENS = [
     "pyramid",
     "wedge",
     "ramp",
+    "left",
+    "right",
+    "front",
+    "back",
+    "rear",
+    "center",
+    "centered",
+    "positioned",
+    "placed",
+    "offset",
+    "shifted",
+    "pair",
+    "twin",
+    "bridge",
+    "beam",
 ]
 
 

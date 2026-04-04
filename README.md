@@ -44,6 +44,14 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
+Launch the interactive UI:
+
+```bash
+streamlit run streamlit_app.py
+```
+
+The UI wraps the existing primitive and composite inference pipelines, writes generated artifacts into `outputs/`, and exposes previews plus STL downloads in a single workspace.
+
 ## Commands
 
 Generate primitive data:
@@ -103,6 +111,24 @@ Grow the composite dataset in append-safe chunks:
 python -m src.data_generation.generate_composite_shapes --count 240 --append
 ```
 
+Grow the composite dataset with a variation-focused config:
+
+```bash
+python -m src.data_generation.generate_composite_shapes --config configs/composite_config_variation_focus.yaml --count 720 --append
+```
+
+Grow the composite dataset with a family-focused config:
+
+```bash
+python -m src.data_generation.generate_composite_shapes --config configs/composite_config_family_focus.yaml --count 480 --append
+```
+
+Grow the composite dataset with a narrow geometry-contrast config:
+
+```bash
+python -m src.data_generation.generate_composite_shapes --config configs/composite_config_geometry_contrast.yaml --count 480 --append
+```
+
 Build the composite training artifact:
 
 ```bash
@@ -125,6 +151,18 @@ Evaluate held-out composite prompt behavior:
 
 ```bash
 python -m src.training.evaluate_composite_heldout_prompts
+```
+
+Evaluate composite layout fidelity:
+
+```bash
+python -m src.training.evaluate_composite_layouts
+```
+
+Analyze held-out composite failure clusters:
+
+```bash
+python -m src.training.analyze_composite_failures
 ```
 
 Train the composite sequence baseline:
@@ -160,11 +198,19 @@ pytest
 - Composite generation currently supports additive primitives plus `scale` and `translate`.
 - Boolean subtraction is explicitly deferred to a later composite phase.
 - Composite sequence training now includes a second head for normalized composite parameter regression.
-- Composite sequence training now also uses lexical prompt features and train-split prompt augmentation from each recipe family's in-library prompts.
-- Composite prompt inference reconstructs meshes by selecting a recipe-family template, then decoding learned dimensions against that structure with layout anchored to the recipe template.
+- Composite sequence training now also uses lexical prompt features, train-split prompt augmentation, and heavier weighting on layout fields in the composite parameter loss.
+- Composite sequence training now also learns a small family-specific structure target vector so bridge clearance and single-vs-paired top placement become explicit supervision targets.
+- Composite prompt inference reconstructs meshes by selecting a recipe-family template, then decoding learned dimensions against that structure while preserving learned layout anchors where the family is stable enough to relax template placement.
+- Composite template selection now also compares predicted structure targets against stored artifact examples.
 - Composite prompt evaluation reports recipe match, operation-sequence match, and structural checks for canonical prompts across the current recipe family.
 - Held-out composite prompt evaluation now reads the actual held-out artifact split instead of only a hardcoded prompt list.
-- The current composite dataset has been expanded to a 21-recipe additive baseline.
-- The latest 21-family split remains intentionally hard: canonical prompt evaluation is `126/126`, while held-out prompt evaluation is `829/876`.
-- The current held-out misses are concentrated in `sphere_bridge`, `cylinder_bridge`, and `arch_posts` being pulled into `capped_arch_posts`.
-- The repo now includes a first model-facing generalization pass through lexical prompt features and augmented train prompts, but the held-out split is still hard enough that the next meaningful work is on dataset realism and learned responsibility rather than another rule loop.
+- Composite layout evaluation now reports shape, scale, and transform MAE against stored canonical and held-out examples.
+- Composite failure analysis now summarizes held-out misses by family, confusion pair, layout variant, and prompt.
+- The current composite dataset has been expanded to a 21-recipe additive baseline with prompt-aligned spatial variants such as left/right/front/back shifts and wide/narrow spans.
+- The repo now includes [composite_config_variation_focus.yaml](C:\Users\edchr\OneDrive\Desktop\Taylor\MachineLearningDesign\configs\composite_config_variation_focus.yaml) to bias future growth toward non-canonical spatial variants.
+- The repo now includes [composite_config_family_focus.yaml](C:\Users\edchr\OneDrive\Desktop\Taylor\MachineLearningDesign\configs\composite_config_family_focus.yaml) to overweight the recipe families that dominate the held-out failure report.
+- The repo now includes [composite_config_contrastive_focus.yaml](C:\Users\edchr\OneDrive\Desktop\Taylor\MachineLearningDesign\configs\composite_config_contrastive_focus.yaml) to generate near-lookalike bridge and pyramid prompts for the remaining hard confusion pairs.
+- The current focused-family, structural-separation, contrastive-focus, and narrow geometry-contrast runs expanded the composite dataset to `9,008` samples and the harder held-out split to `2,196` prompt cases.
+- Latest composite evals are `1311/1417` on canonical prompts and `2030/2196` on held-out prompts.
+- Recipe-conditioned composite training was tested but remains disabled by default in [composite_config.yaml](C:\Users\edchr\OneDrive\Desktop\Taylor\MachineLearningDesign\configs\composite_config.yaml), because it regressed held-out generalization on the current dataset.
+- The latest narrow geometry-contrast pass kept the reports a little above `0.92`, but it did not materially clear the hardest bridge/platform confusions; the remaining misses are still concentrated rather than random, mainly around `sphere_bridge`, `pyramid_platform`, `tower_bridge`, and `capped_arch_posts`.
